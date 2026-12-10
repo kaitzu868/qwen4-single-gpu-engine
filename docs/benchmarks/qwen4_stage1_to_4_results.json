@@ -3,13 +3,13 @@
   "gpu": "NVIDIA GeForce RTX 5090",
   "prompt_len": 22,
   "gen_tokens": 48,
-  "decoded_sample": " what problem each solves, and how they work together to enable efficient processing of long sequences.\n\nPagedAttention and Gated DeltaNet address two distinct bottlenecks in long-context LLMs, and combining them creates a system that is",
+  "decoded_sample": " what problem each solves, and how they work together to enable efficient processing of long sequences.\n\nPagedAttention and Gated DeltaNet address two distinct bottlenecks in long-context LLMs, and combining them creates a system that handles",
   "stage1_ple_ab": {
     "exact_match": true,
     "sync": {
-      "ttft_ms": 616.61,
-      "tpot_ms": 61.98,
-      "decode_tok_s": 16.13,
+      "ttft_ms": 609.84,
+      "tpot_ms": 58.23,
+      "decode_tok_s": 17.17,
       "ple_h2d_kb": 188.0,
       "generated_ids": [
         1092,
@@ -59,7 +59,7 @@
         264,
         1785,
         421,
-        369
+        13081
       ],
       "expert_stats": {
         "num_slots": 6144,
@@ -74,9 +74,9 @@
       }
     },
     "async": {
-      "ttft_ms": 629.59,
-      "tpot_ms": 61.91,
-      "decode_tok_s": 16.15,
+      "ttft_ms": 609.29,
+      "tpot_ms": 58.42,
+      "decode_tok_s": 17.12,
       "ple_h2d_kb": 188.0,
       "generated_ids": [
         1092,
@@ -126,7 +126,7 @@
         264,
         1785,
         421,
-        369
+        13081
       ],
       "expert_stats": {
         "num_slots": 6144,
@@ -141,58 +141,58 @@
       }
     },
     "prefill_2048_l0_l1_ms": {
-      "sync": 78.371,
-      "async": 83.88
+      "sync": 65.354,
+      "async": 93.031
     }
   },
   "stage2_slot_sweep": [
     {
       "num_slots": 1024,
       "vram_allocated_gib": 8.29,
-      "ttft_ms": 2193.94,
-      "tpot_ms": 79.18,
-      "decode_tok_s": 12.63,
-      "hit_rate_pct": 53.16,
-      "h2d_gb": 24.19,
-      "evictions": 8231,
-      "misses": 8255,
-      "hits": 9370
+      "ttft_ms": 1826.31,
+      "tpot_ms": 78.75,
+      "decode_tok_s": 12.7,
+      "hit_rate_pct": 53.1,
+      "h2d_gb": 24.223,
+      "evictions": 8242,
+      "misses": 8266,
+      "hits": 9359
     },
     {
       "num_slots": 2048,
       "vram_allocated_gib": 11.29,
-      "ttft_ms": 882.55,
-      "tpot_ms": 71.25,
-      "decode_tok_s": 14.03,
-      "hit_rate_pct": 66.73,
-      "h2d_gb": 17.184,
-      "evictions": 5856,
-      "misses": 5864,
-      "hits": 11761
+      "ttft_ms": 902.03,
+      "tpot_ms": 69.12,
+      "decode_tok_s": 14.47,
+      "hit_rate_pct": 66.67,
+      "h2d_gb": 17.213,
+      "evictions": 5866,
+      "misses": 5874,
+      "hits": 11751
     },
     {
       "num_slots": 4096,
       "vram_allocated_gib": 17.29,
-      "ttft_ms": 793.41,
-      "tpot_ms": 67.03,
-      "decode_tok_s": 14.92,
-      "hit_rate_pct": 84.14,
-      "h2d_gb": 8.193,
-      "evictions": 2780,
-      "misses": 2796,
-      "hits": 14829
+      "ttft_ms": 778.75,
+      "tpot_ms": 62.57,
+      "decode_tok_s": 15.98,
+      "hit_rate_pct": 84.12,
+      "h2d_gb": 8.202,
+      "evictions": 2783,
+      "misses": 2799,
+      "hits": 14826
     },
     {
       "num_slots": 6144,
       "vram_allocated_gib": 23.29,
-      "ttft_ms": 717.28,
-      "tpot_ms": 66.85,
-      "decode_tok_s": 14.96,
-      "hit_rate_pct": 89.29,
-      "h2d_gb": 5.533,
-      "evictions": 1864,
-      "misses": 1888,
-      "hits": 15737
+      "ttft_ms": 728.97,
+      "tpot_ms": 64.31,
+      "decode_tok_s": 15.55,
+      "hit_rate_pct": 89.3,
+      "h2d_gb": 5.527,
+      "evictions": 1862,
+      "misses": 1886,
+      "hits": 15739
     }
   ],
   "stage3_segmented_graph": {
@@ -250,18 +250,18 @@
       421
     ],
     "eager": {
-      "tpot_ms": 63.55,
-      "decode_tok_s": 15.73,
+      "tpot_ms": 58.31,
+      "decode_tok_s": 17.15,
       "hit_rate_pct": 100.0
     },
     "graph": {
-      "ttft_ms": 616.4,
-      "tpot_ms": 10.82,
-      "decode_tok_s": 92.39,
-      "hit_rate_pct": 99.47,
-      "h2d_gb": 0.273
+      "ttft_ms": 630.55,
+      "tpot_ms": 10.94,
+      "decode_tok_s": 91.4,
+      "hit_rate_pct": 99.48,
+      "h2d_gb": 0.27
     },
-    "speedup": 5.871
+    "speedup": 5.329
   },
   "stage4_mtp_speculative": {
     "exact_match_vs_graph": false,
@@ -272,13 +272,13 @@
     "base_target_forwards": 48,
     "mtp_real_target_forwards": 27,
     "target_forward_reduction_pct": 43.75,
-    "base_graph_tpot_ms": 10.82,
-    "mtp_graph_tpot_ms": 9.92,
-    "mtp_graph_tok_s": 100.85,
-    "speedup_vs_graph": 1.091,
-    "speedup_vs_eager": 6.409,
-    "total_ms": 1545.3,
-    "hit_rate_pct": 99.72,
-    "h2d_gb": 0.155
+    "base_graph_tpot_ms": 10.94,
+    "mtp_graph_tpot_ms": 8.86,
+    "mtp_graph_tok_s": 112.86,
+    "speedup_vs_graph": 1.235,
+    "speedup_vs_eager": 6.581,
+    "total_ms": 1087.86,
+    "hit_rate_pct": 99.73,
+    "h2d_gb": 0.149
   }
 }

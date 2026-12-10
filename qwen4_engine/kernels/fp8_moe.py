@@ -247,8 +247,9 @@ def fused_fp8_moe_decode_mtok(
     ws: FP8MoEWorkspace | None = None,
     gu_cfg: dict | None = None,
     dn_cfg: dict | None = None,
+    use_cuda_ext: bool = True,
 ) -> torch.Tensor:
-    """Executes all M * top_k FP8 experts in 1 fused Gate+Up+SwiGLU + 1 Down + 1 Reduce launch."""
+    """Executes all M * top_k FP8 experts using native CUDA C++ SM120 kernel (with Triton v4 fallback)."""
     M, top_k = slot_ids.shape
     half_n = gate_up_w_pool.shape[1] // 2
     k_gu = gate_up_w_pool.shape[2]
@@ -256,6 +257,16 @@ def fused_fp8_moe_decode_mtok(
 
     if ws is None:
         ws = _get_ws(x.device, top_k, half_n, n_dn, max_tokens=M)
+
+    if use_cuda_ext and gu_cfg is None and dn_cfg is None and k_gu == 2048 and k_dn == 512:
+        from qwen4_engine.kernels.cuda_fp8_moe import fused_fp8_moe_decode_cuda_mtok
+
+        out_cuda = fused_fp8_moe_decode_cuda_mtok(
+            x, gate_up_w_pool, gate_up_s_pool, down_w_pool, down_s_pool,
+            slot_ids, routing_weights, ws.inter_buf, ws.partial_buf, ws.out_buf,
+        )
+        if out_cuda is not None:
+            return out_cuda
 
     gc = gu_cfg or DEFAULT_GU_CFG
     dc = dn_cfg or DEFAULT_DN_CFG

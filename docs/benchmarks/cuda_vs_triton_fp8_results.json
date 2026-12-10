@@ -1,0 +1,35 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "active_fp8_bytes": 25171968,
+  "hw_gddr7_streaming_25m_gbps": 1229.1,
+  "hw_gddr7_streaming_256m_gbps": 1579.5,
+  "pytorch_bf16_us": 1541.63,
+  "triton_v4": {
+    "cold_1set_us": 24.58,
+    "cold_192m_us": 19.97,
+    "cold_192m_gbps": 1260.6,
+    "peak_pct": 70.3,
+    "pct_of_hw_streaming": 79.8,
+    "l2_hot_us": 23.71,
+    "speedup_vs_pytorch": 77.21,
+    "cosine_sim": 0.999983
+  },
+  "cuda_cpp": {
+    "best_gu_variant": 1,
+    "best_gu_desc": "4w x 2r (512 CTA)",
+    "best_dn_variant": 3,
+    "best_dn_desc": "8w x 1r (256 CTA)",
+    "cold_1set_us": 24.58,
+    "cold_192m_us": 19.46,
+    "cold_192m_gbps": 1293.8,
+    "peak_pct": 72.2,
+    "pct_of_hw_streaming": 81.9,
+    "l2_hot_us": 22.56,
+    "cold_2tok_us": 32.77,
+    "speedup_vs_pytorch": 79.24,
+    "speedup_vs_triton_v4": 1.026,
+    "cosine_sim_vs_ref": 0.999983,
+    "max_abs_err_vs_ref": 0.00195,
+    "max_abs_err_vs_triton": 0.0
+  }
+}

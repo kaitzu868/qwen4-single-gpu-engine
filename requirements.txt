@@ -1,5 +1,6 @@
 torch>=2.8.0
 triton>=3.9.0
+ninja>=1.11.0
 transformers>=5.27.0
 flash-linear-attention>=0.6.1
 safetensors>=0.4.5
