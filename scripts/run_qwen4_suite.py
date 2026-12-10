@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from qwen4_engine.engine import Qwen4SingleGPUEngine
 from qwen4_engine.layers.mtp_head import Qwen4MTPDrafter, restore_state, snapshot_state
 from qwen4_engine.layers.primitives import EngineStepState
-from qwen4_engine.runtime.graph_runner import SegmentedCUDAGraphRunner
+from qwen4_engine.runtime.graph_runner import MTPGraphRunner, SegmentedCUDAGraphRunner
 
 
 def run_stage1_ple_ab(engine: Qwen4SingleGPUEngine, prompt_ids: list[int], gen_tokens: int = 48) -> dict:
@@ -248,8 +248,10 @@ def run_stage4_mtp_graph(
     prompt_ids: list[int],
     gen_tokens: int = 48,
 ) -> dict:
-    print("\n================ STAGE 4: Native MTP + 2-Pos Segmented CUDA Graph + Exact Rollback ================", flush=True)
+    print("\n================ STAGE 4: Native MTP (Single-Graph) + 2-Pos Segmented CUDA Graph + Exact Rollback ================", flush=True)
     drafter = Qwen4MTPDrafter.from_pretrained(model_dir, engine)
+    mtp_runner = MTPGraphRunner(drafter, max_seq_len=runner.max_seq_len)
+    mtp_runner.capture()
     runner.capture_2pos()
 
     # Prefill target (get 8192-dim Layer-39 HC hidden states + first token)
@@ -283,9 +285,10 @@ def run_stage4_mtp_graph(
     pos = t_state.seq_len
     target_forwards = 1
 
-    # Prefill MTP with [prompt_ids[1:], t_next] aligned to p_h4
+    # Prefill MTP with [prompt_ids[1:], t_next] aligned to p_h4, then sync into Single-Graph MTP runner!
     mtp_in_ids = torch.tensor([prompt_ids[1:] + [t_next]], dtype=torch.long, device=engine.device)
     draft_tok = drafter.draft_step(p_h4, mtp_in_ids, m_state)
+    mtp_runner.sync_from_prefill_state(m_state)
 
     accepts = 0
     rejects = 0
@@ -304,8 +307,7 @@ def run_stage4_mtp_graph(
             generated.append(v1)
             ple_ctx = new_ple_ctx_2
             pos += 2
-            m_ids = torch.tensor([[draft_tok, v1]], dtype=torch.long, device=engine.device)
-            draft_tok = drafter.draft_step(h2_4stream, m_ids, m_state)
+            draft_tok = mtp_runner.draft_2tok(h2_4stream, draft_tok, v1)
             t_next = v1
         else:
             # REJECT! Zero-allocation rollback of GDN conv/rec + PLE conv; QSA rolls back via pos += 1!
@@ -314,8 +316,7 @@ def run_stage4_mtp_graph(
             ple_ctx = torch.cat([prev_ple_ctx[:, 1:], torch.tensor([[t_next]], dtype=torch.long)], dim=-1)
             pos += 1
             generated.append(v0)
-            m_ids = torch.tensor([[v0]], dtype=torch.long, device=engine.device)
-            draft_tok = drafter.draft_step(h2_4stream[:, :1, :], m_ids, m_state)
+            draft_tok = mtp_runner.draft_1tok(h2_4stream[:, :1, :], v0)
             t_next = v0
 
     torch.cuda.synchronize()

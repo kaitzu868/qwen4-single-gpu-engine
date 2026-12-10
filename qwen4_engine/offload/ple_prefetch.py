@@ -1,14 +1,13 @@
-"""Stage 1 Core: 20.5B PLE (Per-Layer N-gram Embedding) Host Offload & Async Prefetcher.
+"""Stage 1 Core: 19.07 GiB PLE (Per-Layer N-gram Embedding) Host Offload & Async Prefetcher.
 
 Exact architectural facts from Qwen4-35B-A3B-FP8:
-- The 17.9 GiB FP8 table (`ple.ple_embedding.ngram_embedding`, split across 128 shards)
+- The 19.07 GiB FP8 table (`ple.ple_embedding.ngram_embedding`, split across 128 shards)
   lives 100% in Host RAM (0 bytes GPU VRAM) with a single scalar `weight_scale`.
 - It is injected ONLY at Layer 1 (`ple_layer_ids = [2]`), using 16 n-gram heads x 128 dim = 2048.
-- Because token IDs are known BEFORE Layer 0 starts, `PLEAsyncPrefetcher.prefetch_async()`
-  gathers the tiny (B, S, 16, 128) FP8 rows into a Pinned Staging Buffer on CPU and launches
-  a non-blocking H2D DMA copy on a dedicated `ple_copy_stream` while Layer 0 runs on GPU.
-- Before Layer 1 PLE executes, `compute_stream.wait_event(ready_event)` synchronizes with
-  zero CPU stall, achieving ~100% PCIe latency hiding.
+- Because token IDs are known BEFORE Layer 0 starts, `PLEHostPrefetcher.prefetch_async()`
+  gathers the tiny `(B, S, 16, 128)` FP8 rows (`uint8` zero-copy view) into a double-buffered
+  Pinned Staging Buffer and launches a non-blocking H2D DMA copy on a dedicated `copy_stream`
+  while Layer 0 runs on GPU (with zero Python thread/GIL contention).
 """
 
 from __future__ import annotations
@@ -88,7 +87,7 @@ class PLEHostPrefetcher:
         self.head_dim = cfg.ple_embed_dim // self.ngram_heads          # 128
         self.eos_token_id = cfg.eos_token_id
 
-        # Keep the 17.9 GiB FP8 table in normal Host RAM as a zero-copy uint8 view
+        # Keep the 19.07 GiB FP8 table in normal Host RAM as a zero-copy uint8 view
         # (PyTorch CPU `index_select` does not support float8_e4m3fn directly, but uint8 is native!)
         assert host_table_fp8.device.type == "cpu", "PLE table must stay on CPU"
         self.host_table_u8 = host_table_fp8.view(torch.uint8)
@@ -125,7 +124,7 @@ class PLEHostPrefetcher:
         self.copy_stream = torch.cuda.Stream(device=self.device)
         self.ready_events = [torch.cuda.Event() for _ in range(2)]
         self._buf_idx = 0
-        self._pending: tuple[int, int, int] | None = None  # (buf_idx, B, S)
+        self._pending: tuple | None = None
 
         # Telemetry counters
         self.total_h2d_bytes = 0
@@ -203,16 +202,13 @@ class PLEHostPrefetcher:
         input_ids_cpu: torch.Tensor,
         prev_context_cpu: torch.Tensor | None,
     ) -> torch.Tensor:
-        """Stage 1 Async Prefetch: call BEFORE Layer 0 executes on compute_stream!
-        Returns updated_context_cpu immediately; GPU transfer runs concurrently on copy_stream.
-        """
+        """Stage 1 Async Prefetch: call BEFORE Layer 0 (or after Layer 0 Seg A launch) so H2D overlaps on copy_stream."""
         torch.cuda.nvtx.range_push("PLE_async_prefetch_launch")
         B, S = input_ids_cpu.shape
         num_toks = B * S
         ngram_ids, new_ctx = self.compute_ngram_ids_cpu(input_ids_cpu, prev_context_cpu)
 
         if num_toks > self.max_stage_tokens:
-            # Fallback for very long prefills > max_stage_tokens
             flat_ids = ngram_ids.reshape(-1)
             rows_cpu = self.host_table_u8[flat_ids].pin_memory()
             with torch.cuda.stream(self.copy_stream):
@@ -228,7 +224,6 @@ class PLEHostPrefetcher:
         buf = self._buf_idx
         self._buf_idx ^= 1
         flat_ids = ngram_ids.reshape(-1)
-        # Gather directly into Pinned host staging buffer (uint8 zero-copy FP8)
         torch.index_select(
             self.host_table_u8, 0, flat_ids, out=self.host_stage[buf][:num_toks].view(-1, self.head_dim)
         )

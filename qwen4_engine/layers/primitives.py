@@ -20,6 +20,11 @@ import torch.nn.functional as F
 
 from qwen4_engine.config import Qwen4TextConfig
 from qwen4_engine.kernels.fp8_moe import fp8_expert_prefill_gemm, fused_fp8_moe_decode_1tok
+from qwen4_engine.kernels.fused_ops import (
+    triton_hc_inject_add_4stream,
+    triton_hc_mix_mean_4stream,
+    triton_rmsnorm_1pw,
+)
 from qwen4_engine.offload.expert_cache import DynamicLRUExpertPool
 from qwen4_engine.offload.ple_prefetch import PLEHostPrefetcher
 
@@ -44,6 +49,8 @@ class Qwen4RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.zeros(hidden_size, dtype=torch.bfloat16))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if x.is_cuda and x.dtype == torch.bfloat16:
+            return triton_rmsnorm_1pw(x, self.weight, eps=self.eps, group_size=self.group_size)
         xf = x.float()
         if self.group_size is not None:
             xf = xf.reshape(*xf.shape[:-1], -1, self.group_size)
@@ -87,13 +94,16 @@ class Qwen4GatedResidual(nn.Module):
 
     def forward(self, hyper_input: torch.Tensor):
         normed = self.hc_norm(hyper_input)
-        mix = F.silu(self.input_mix_weight_down(normed) / self.hc_count)
-        mix = torch.sigmoid(self.input_mix_weight_up(mix))
-        mix = mix.unflatten(-1, (self.hc_count, self.hidden_size))
-        mixed = (mix * normed.unflatten(-1, (self.hc_count, self.hidden_size))).mean(dim=-2)
+        mix_low = F.silu(self.input_mix_weight_down(normed) * (1.0 / self.hc_count))
+        mix_up = self.input_mix_weight_up(mix_low)
+        if hyper_input.is_cuda and hyper_input.dtype == torch.bfloat16 and self.hc_count == 4:
+            mixed = triton_hc_mix_mean_4stream(mix_up, normed)
+        else:
+            mix = torch.sigmoid(mix_up).unflatten(-1, (self.hc_count, self.hidden_size))
+            mixed = (mix * normed.unflatten(-1, (self.hc_count, self.hidden_size))).mean(dim=-2)
         if self.block_inject_weight is None:
             return mixed
-        inject = 2.0 * torch.sigmoid(self.block_inject_weight(normed) / self.hc_count)
+        inject = 2.0 * torch.sigmoid(self.block_inject_weight(normed) * (1.0 / self.hc_count))
         return mixed, hyper_input, inject
 
 
@@ -486,28 +496,23 @@ class Qwen4SparseAttention(nn.Module):
         topk_idx = self.indexer(x, pos_emb, state, past_len)
         kv_len = k_all.shape[2]
 
-        k_exp = k_all.repeat_interleave(self.num_groups, dim=1)
-        v_exp = v_all.repeat_interleave(self.num_groups, dim=1)
-
         if topk_idx is None:
-            # All causal tokens fit within indexer_budget (<= 2048): exact SDPA!
+            # All causal tokens fit within indexer_budget (<= 2048): exact zero-copy GQA SDPA!
             if S == 1:
-                out = F.scaled_dot_product_attention(q, k_exp, v_exp, is_causal=False, scale=self.scaling)
+                out = F.scaled_dot_product_attention(q, k_all, v_all, is_causal=False, scale=self.scaling, enable_gqa=True)
             elif past_len == 0:
-                out = F.scaled_dot_product_attention(q, k_exp, v_exp, is_causal=True, scale=self.scaling)
+                out = F.scaled_dot_product_attention(q, k_all, v_all, is_causal=True, scale=self.scaling, enable_gqa=True)
             else:
-                # Exact causal mask for S > 1 with non-zero past_len (e.g. parallel 2-pos MTP verification!)
                 q_pos = torch.arange(past_len, past_len + S, device=q.device).view(1, 1, S, 1)
                 k_pos = torch.arange(0, kv_len, device=q.device).view(1, 1, 1, kv_len)
                 cmask = torch.where(k_pos <= q_pos, 0.0, float("-inf")).to(q.dtype)
-                out = F.scaled_dot_product_attention(q, k_exp, v_exp, attn_mask=cmask, scale=self.scaling)
+                out = F.scaled_dot_product_attention(q, k_all, v_all, attn_mask=cmask, scale=self.scaling, enable_gqa=True)
         else:
-            # Sparse attention mask built from topk_idx [B, S, K_sel]
             mask = torch.full((B, 1, S, kv_len), float("-inf"), dtype=q.dtype, device=q.device)
             valid = topk_idx >= 0
             safe_idx = topk_idx.clamp_min(0).unsqueeze(1)
             mask.scatter_(-1, safe_idx, torch.where(valid.unsqueeze(1), 0.0, float("-inf")).to(q.dtype))
-            out = F.scaled_dot_product_attention(q, k_exp, v_exp, attn_mask=mask, scale=self.scaling)
+            out = F.scaled_dot_product_attention(q, k_all, v_all, attn_mask=mask, scale=self.scaling, enable_gqa=True)
 
         out = out.transpose(1, 2).reshape(B, S, -1).contiguous()
         out = out * torch.sigmoid(gate)

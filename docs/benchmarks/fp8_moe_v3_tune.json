@@ -1,0 +1,21 @@
+{
+  "ref_us": 1527.39,
+  "best_gu_cfg": {
+    "BLOCK_N": 8,
+    "BLOCK_K": 128,
+    "num_warps": 8,
+    "num_stages": 3
+  },
+  "best_dn_cfg": {
+    "BLOCK_N": 16,
+    "BLOCK_K": 128,
+    "num_warps": 4,
+    "num_stages": 2
+  },
+  "cold_1tok_us": 28.67,
+  "cold_1tok_speedup": 53.27,
+  "cold_1tok_gbps": 877.9,
+  "cold_1tok_peak_pct": 49.0,
+  "cold_2tok_us": 40.96,
+  "cosine_sim": 0.999983
+}

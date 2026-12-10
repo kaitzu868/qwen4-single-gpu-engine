@@ -138,13 +138,17 @@ class DynamicLRUExpertPool:
         self.copy_stream.synchronize()
 
     def _evict_one(self, protected: set[tuple[int, int]]) -> int:
-        """Evicts the least-recently-used expert NOT in the current step's protected set."""
-        for key in list(self._lru.keys()):
+        """True O(1) eviction: iterates LRU order without copying keys and stops at first non-protected slot."""
+        victim = None
+        for key in self._lru:
             if key not in protected:
-                slot = self._lru.pop(key)
-                self.gpu_slot_table[key[0], key[1]] = -1
-                self.evictions += 1
-                return slot
+                victim = key
+                break
+        if victim is not None:
+            slot = self._lru.pop(victim)
+            self.gpu_slot_table[victim[0], victim[1]] = -1
+            self.evictions += 1
+            return slot
         raise RuntimeError(
             f"All {self.num_slots} slots are protected in the current step ({len(protected)} experts needed)!"
         )

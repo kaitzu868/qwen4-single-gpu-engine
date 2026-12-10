@@ -16,6 +16,7 @@ import torch
 import torch.nn as nn
 
 from qwen4_engine.config import Qwen4TextConfig
+from qwen4_engine.kernels.fused_ops import triton_hc_inject_add_4stream
 from qwen4_engine.layers.primitives import (
     EngineStepState,
     Qwen4GatedDeltaNet,
@@ -61,11 +62,17 @@ class Qwen4DecoderLayer(nn.Module):
             attn_out = self.linear_attn(mixed, state)
         else:
             attn_out = self.self_attn(mixed, pos_emb, state, past_len)
-        hidden_states = hyper_in + (attn_out.unsqueeze(-2) * inject.unsqueeze(-1)).flatten(-2)
+        if hidden_states.is_cuda and hidden_states.dtype == torch.bfloat16 and inject.shape[-1] == 4:
+            hidden_states = triton_hc_inject_add_4stream(hyper_in, attn_out, inject, inplace=False)
+        else:
+            hidden_states = hyper_in + (attn_out.unsqueeze(-2) * inject.unsqueeze(-1)).flatten(-2)
 
         mixed, hyper_in, inject = self.mlp_hyper_connection(hidden_states)
         mlp_out = self.mlp(mixed)
-        hidden_states = hyper_in + (mlp_out.unsqueeze(-2) * inject.unsqueeze(-1)).flatten(-2)
+        if hidden_states.is_cuda and hidden_states.dtype == torch.bfloat16 and inject.shape[-1] == 4:
+            hidden_states = triton_hc_inject_add_4stream(hyper_in, mlp_out, inject, inplace=False)
+        else:
+            hidden_states = hyper_in + (mlp_out.unsqueeze(-2) * inject.unsqueeze(-1)).flatten(-2)
         return hidden_states
 
 

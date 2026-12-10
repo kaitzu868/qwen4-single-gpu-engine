@@ -18,6 +18,6 @@ nsys profile \
     --gen-tokens 16
 
 echo "=== Extracting nsys stats (GPU Kernels + Memcpy H2D/D2H) ==="
-nsys stats --report cuda_gpu_kern_sum,cuda_gpu_mem_time_sum,nvtx_sum \
+nsys stats --force-export=true --report cuda_gpu_kern_sum,cuda_gpu_mem_time_sum,nvtx_sum \
   "$OUT_DIR/qwen4_5090_profile.nsys-rep" > "$OUT_DIR/qwen4_5090_nsys_stats.txt"
 head -n 60 "$OUT_DIR/qwen4_5090_nsys_stats.txt"
