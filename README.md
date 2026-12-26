@@ -58,6 +58,7 @@ qwen4-single-gpu-engine/
 │   ├── verify_alignment.py             # Golden reference dump & layer-by-layer alignment harness
 │   ├── run_qwen4_suite.py              # End-to-end Stage 1–4 benchmark suite
 │   ├── run_v3_1_validation.py          # Resumable V3.1 validation suite (MTP diag, cold/warm cache, 128–1536 ladder, >2048 QSA)
+│   ├── bisect_mtp_layers.py            # Layer-by-layer 1-pos vs 2-pos hidden-state & MoE routing bisect tool
 │   └── run_nsys_captures.sh            # Nsight Systems profile + stats extraction script
 ├── tests/
 │   ├── test_v3_1_correctness.py        # CPU-runnable QSA 2047/2048/2049 mask, verify_alignment, and Graph bounds unit tests
@@ -70,6 +71,7 @@ qwen4-single-gpu-engine/
         ├── cuda_vs_triton_fp8_results.json
         ├── qwen4_stage1_to_4_results.json
         ├── v3_1_validation_results.json
+        ├── v3_1_en_layer_bisect.txt
         ├── fp8_moe_v3_tune.json
         ├── qwen4_nsys_run.json
         └── qwen4_5090_nsys_stats.txt

@@ -1,0 +1,43 @@
+# Raw RTX 5090 Layer-by-Layer Bisect Log (2026-12-26)
+# Model: Qwen/Qwen4-35B-A3B-FP8 (6,144 GPU LRU slots, native CUDA C++ FP8 MoE)
+# Comparison: 1-pos `SegmentedCUDAGraphRunner.decode_step` vs 2-pos `verify_2pos_step` (pos 0, BEFORE any rollback)
+# Prompt: DOMAIN_PROMPTS["en"] (len=27, t_next=198, draft_tok=77517)
+# Script: scripts/bisect_mtp_layers.py --model-dir /root/autodl-tmp/Qwen4-35B-A3B-FP8 --prompt-key en
+# Note: `eids_same` checks exact ordered top-8 equality; `e1_only -> e2_only` shows set difference of selected experts.
+
+Prompt len=27, t_next=198, draft_tok=77517
+Layer | h_cos     | h_max_err | eids_same | e1_only -> e2_only
+L00   | 0.9999924 |   0.00146 | True      | set() -> set()
+PLE pos0 diff: max_err=0.000000
+L01   | 0.9999898 |   0.00195 | False     | set() -> set()
+L02   | 0.9999875 |   0.00195 | True      | set() -> set()
+L03   | 0.9999835 |   0.00293 | True      | set() -> set()
+L05   | 0.9999700 |   0.00293 | False     | set() -> set()
+L08   | 0.9999578 |   0.00293 | False     | set() -> set()
+L13   | 0.9998994 |   0.00781 | False     | set() -> set()
+L14   | 0.9999048 |   0.01172 | False     | set() -> set()
+L16   | 0.9983832 |   0.04492 | False     | {212} -> {197}
+L17   | 0.9918240 |   0.13477 | False     | {209} -> {177}
+L18   | 0.9942989 |   0.11035 | True      | set() -> set()
+L19   | 0.9930854 |   0.11206 | False     | {10} -> {181}
+L20   | 0.9887605 |   0.13037 | False     | {147, 155} -> {176, 21}
+L21   | 0.9838725 |   0.19751 | False     | {68, 87} -> {73, 132}
+L22   | 0.9840836 |   0.37891 | False     | set() -> set()
+L23   | 0.9810882 |   0.43750 | False     | set() -> set()
+L24   | 0.9778298 |   0.43079 | False     | {108} -> {38}
+L25   | 0.9839142 |   0.56470 | False     | set() -> set()
+L26   | 0.9783158 |   0.69629 | False     | {47} -> {95}
+L27   | 0.9776000 |   0.71021 | False     | set() -> set()
+L28   | 0.9764804 |   0.72412 | False     | set() -> set()
+L29   | 0.9750575 |   1.73438 | False     | {16} -> {217}
+L30   | 0.9742032 |   1.68750 | False     | {72, 126} -> {130, 20}
+L31   | 0.9723516 |   1.79688 | False     | {54} -> {168}
+L32   | 0.9708515 |   1.73438 | False     | {202} -> {149}
+L33   | 0.9757328 |   2.04688 | False     | {103} -> {173}
+L34   | 0.9739648 |   2.18750 | False     | {233, 242} -> {186, 29}
+L35   | 0.9733574 |   2.28906 | False     | {208} -> {130}
+L36   | 0.9674394 |   1.93945 | False     | {221, 83, 205, 39} -> {113, 234, 31, 111}
+L37   | 0.9647159 |   2.19531 | False     | set() -> set()
+L38   | 0.9612968 |   2.29883 | False     | {66} -> {196}
+L39   | 0.9516290 |   2.96875 | False     | {191} -> {1}
+FINAL logits: cos=0.9157251, max_err=4.50000
