@@ -15,12 +15,14 @@ A from-scratch, single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB
 | **Stage 1: 19.07 GiB PLE Host Offload** | GPU VRAM / Async Consume | **0 GiB VRAM** / **88.5 μs** | 128-shard FP8 table in Host RAM; zero-copy `uint8` gather + double-buffered copy stream (100% Bit-Exact) |
 | **Stage 2: Dynamic LRU Expert Pool** | 1,024 → 6,144 GPU Slots (True O(1)) | Hit **53.1% → 89.3%** | Weight H2D **24.22 → 5.53 GB (-77.2%)** across 40 layers × 256 experts (30.01 GiB total) |
 | **Stage 3: Segmented CUDA Graphs (V3)** | 82 Graphs + Zero-Copy QSA (`enable_gqa`) | **58.31 → 10.94 ms/tok** | **91.40 tok/s (5.33× vs V3 Eager)**; eliminates 320 MiB/tok D2D copy; 64 B/layer D2H (`352 ns`) |
-| **Stage 4: Single-Graph MTP + Native CUDA C++** | Unsegmented MTP Graph + 2-Pos Verify | **8.86 ms/tok (112.86 tok/s)** | **80.8% accept rate**, forwards **48 → 27 (-43.8%)**, `MTPGraphRunner` **1.09–1.18 ms**, **6.58× vs Eager / 1.23× vs Graph** |
+| **Stage 4: Single-Graph MTP + Native CUDA C++** | Unsegmented MTP Graph + 2-Pos Verify | **8.86 ms/tok (112.86 tok/s)** | Warm steady-state ceiling (48 tok, **80.8% accept rate**, forwards **48 → 27**); `MTPGraphRunner` **1.03–1.18 ms**, **6.58× vs Eager / 1.23× vs Graph** |
+| **V3.1 Multi-Domain & Cache Validation** | 5 Domains × 4 Cache Modes + 128–1536 Ladder + 2049 QSA | **93.05 tok/s** cross-domain MTP P50 | Cold P50 **73.11 tok/s** (94.1% hit), Uniform **75.67**, Cross-domain **87.53–96.71** (97.3% hit), Warm up to **106.84**; `len=2049` QSA finite; GPU Graph rollback **`max_err=0.0`** |
 
 > Full raw measurements, V1→V2→V3 ablations, and `nsys stats` extracts are checked into [`docs/benchmarks/`](docs/benchmarks/):
 > - [`docs/benchmarks/FINAL_BENCHMARK_REPORT.md`](docs/benchmarks/FINAL_BENCHMARK_REPORT.md)
 > - [`docs/benchmarks/cuda_vs_triton_fp8_results.json`](docs/benchmarks/cuda_vs_triton_fp8_results.json)
 > - [`docs/benchmarks/qwen4_stage1_to_4_results.json`](docs/benchmarks/qwen4_stage1_to_4_results.json)
+> - [`docs/benchmarks/v3_1_validation_results.json`](docs/benchmarks/v3_1_validation_results.json)
 > - [`docs/benchmarks/qwen4_5090_nsys_stats.txt`](docs/benchmarks/qwen4_5090_nsys_stats.txt)
 
 ---
@@ -67,6 +69,7 @@ qwen4-single-gpu-engine/
         ├── FINAL_BENCHMARK_REPORT.md
         ├── cuda_vs_triton_fp8_results.json
         ├── qwen4_stage1_to_4_results.json
+        ├── v3_1_validation_results.json
         ├── fp8_moe_v3_tune.json
         ├── qwen4_nsys_run.json
         └── qwen4_5090_nsys_stats.txt

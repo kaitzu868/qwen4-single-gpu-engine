@@ -1,0 +1,2282 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-26T09:40:23.941364+00:00",
+    "git_commit": "559cc38",
+    "platform": "Linux-5.15.0-119-generic-x86_64-with-glibc2.35",
+    "python_version": "3.12.3",
+    "torch_version": "2.8.0+cu128",
+    "cuda_version": "12.8",
+    "triton_version": "3.9.0",
+    "gpu_name": "NVIDIA GeForce RTX 5090",
+    "vram_gib": 31.36,
+    "pcie_and_driver": "1, 16, 580.105.08",
+    "host_ram_gib": 754.54,
+    "model_dir": "/root/autodl-tmp/Qwen4-35B-A3B-FP8",
+    "num_slots": 6144,
+    "max_seq_len": 2048
+  },
+  "stages": {
+    "synthetic": {
+      "v3_1_cpu_correctness": {
+        "passed": true,
+        "returncode": 0,
+        "elapsed_s": 5.43,
+        "stdout_tail": [
+          "----------------------------------------------------------------------------------------",
+          "Summary: Exact Greedy Prefix Match = 6/6 (100.00%)",
+          "Overall Verdict: FAIL",
+          "========================================================================================",
+          "Alignment Check | Prompts: 2 | Anchors: [0, 3] | Cos Thresh: 0.9995",
+          "========================================================================================",
+          "[Prompt 0] FAIL | exact_prefix=3/3 | step0_top1: ref=10 vs cand=10 (|d_logit|=0.0000)",
+          "    [DIAG] Prompt index mismatch: ref=0 vs cand=1",
+          "    Layers: L0:cos=1.000000,max=0.0000[OK]  L3:cos=1.000000,max=0.0000[OK]",
+          "[Prompt 1] FAIL | exact_prefix=3/3 | step0_top1: ref=40 vs cand=40 (|d_logit|=0.0000)",
+          "    [DIAG] Prompt index mismatch: ref=1 vs cand=0",
+          "    Layers: L0:cos=1.000000,max=0.0000[OK]  L3:cos=1.000000,max=0.0000[OK]",
+          "----------------------------------------------------------------------------------------",
+          "Summary: Exact Greedy Prefix Match = 6/6 (100.00%)",
+          "Overall Verdict: FAIL",
+          "[PASS] test_verify_alignment_rejects_false_passes",
+          "[PASS] test_graph_runner_sequence_bounds_checks",
+          "[PASS] test_lru_clear_cache_and_validation_script_helpers",
+          "",
+          "ALL 6 V3.1 CPU CORRECTNESS TESTS PASSED!"
+        ],
+        "stderr_tail": []
+      },
+      "full_pipeline_synthetic_gpu": {
+        "passed": true,
+        "returncode": 0,
+        "elapsed_s": 80.82,
+        "stdout_tail": [
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.25s.",
+          "[PASS] Stage 3 Segmented CUDA Graph 100% TOKEN-EXACT vs Eager! (4-layer Eager=8.05 ms -> Graph=2.98 ms, 2.70x)",
+          "[PASS] Stage 4 Eager GDN+QSA+PLE Snapshot/Rollback BIT-EXACT (max_err=0.0)!",
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.19s.",
+          "[graph_runner] Captured 10 2-pos MTP verification CUDA Graphs in 1.26s.",
+          "[PASS] Stage 4 Real CUDA Graph MTP (force_accept): states & logits verified (final_logit_err=0.025238, cos=0.9998947)",
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.39s.",
+          "[graph_runner] Captured 10 2-pos MTP verification CUDA Graphs in 1.35s.",
+          "[PASS] Stage 4 Real CUDA Graph MTP (force_reject): states & logits verified (final_logit_err=0.021484, cos=0.9999282)",
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.30s.",
+          "[graph_runner] Captured 10 2-pos MTP verification CUDA Graphs in 1.17s.",
+          "[PASS] Stage 4 Real CUDA Graph MTP (consecutive_reject): states & logits verified (final_logit_err=0.027344, cos=0.9998817)",
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.26s.",
+          "[graph_runner] Captured 10 2-pos MTP verification CUDA Graphs in 1.22s.",
+          "[PASS] Stage 4 Real CUDA Graph MTP (alternating_accept_reject): states & logits verified (final_logit_err=0.025238, cos=0.9998947)",
+          "[graph_runner] Captured 10 segmented CUDA Graphs in 1.27s.",
+          "[graph_runner] Captured 10 2-pos MTP verification CUDA Graphs in 1.25s.",
+          "[PASS] Stage 4 Real CUDA Graph Rollback Bit-Exact Isolation (max_err=0.0)",
+          "",
+          "ALL SYNTHETIC FULL-PIPELINE TESTS (STAGE 1 + 3 + 4 REAL GRAPH ROLLBACK) PASSED!"
+        ],
+        "stderr_tail": [
+          "/root/miniconda3/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.",
+          "  warn_once(FP_FUSION_DEFAULT_WARNING)"
+        ]
+      },
+      "all_passed": true
+    },
+    "mtp_diag": {
+      "summary": {
+        "total_prompts": 6,
+        "exact_match_count": 0,
+        "mean_accept_rate_pct": 78.5
+      },
+      "prompts": {
+        "orig_v3": {
+          "prompt_len": 22,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 1,
+          "exact_prefix_tokens": 1,
+          "rejects_before_first_diff": 1,
+          "step1_logit_comparison": {
+            "max_abs_err": 1.171875,
+            "mean_abs_err": 0.163048,
+            "cos_sim": 0.9959059,
+            "graph_step1": {
+              "top5_ids": [
+                3050,
+                3377,
+                1754,
+                3364,
+                19662
+              ],
+              "top5_logits": [
+                20.75,
+                20.625,
+                19.5,
+                19.125,
+                18.875
+              ],
+              "top1_top2_margin": 0.125
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 1754,
+              "verify_v0": 3377,
+              "verify_v1": 16456,
+              "top5_ids": [
+                3377,
+                3050,
+                1754,
+                3364,
+                19662
+              ],
+              "top5_logits": [
+                20.5,
+                20.25,
+                19.5,
+                19.0,
+                18.875
+              ],
+              "top1_top2_margin": 0.25,
+              "accepted_at_step1": false
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              1092,
+              3050,
+              3377,
+              1754,
+              65199,
+              11,
+              321
+            ],
+            "mtp_tokens": [
+              1092,
+              3377,
+              1754,
+              65199,
+              11,
+              321,
+              1204
+            ],
+            "graph_text": " what specific problem each solves, and",
+            "mtp_text": " what problem each solves, and how"
+          },
+          "graph_tpot_ms": 17.98,
+          "mtp_tpot_ms": 12.86,
+          "mtp_accept_rate_pct": 82.86,
+          "mtp_accepts": 58,
+          "mtp_rejects": 12
+        },
+        "zh": {
+          "prompt_len": 29,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 15,
+          "exact_prefix_tokens": 15,
+          "rejects_before_first_diff": 1,
+          "step1_logit_comparison": {
+            "max_abs_err": 0.5,
+            "mean_abs_err": 0.078333,
+            "cos_sim": 0.9991106,
+            "graph_step1": {
+              "top5_ids": [
+                95772,
+                28999,
+                95779,
+                108812,
+                95822
+              ],
+              "top5_logits": [
+                16.25,
+                15.8125,
+                15.625,
+                14.875,
+                14.875
+              ],
+              "top1_top2_margin": 0.4375
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 95772,
+              "verify_v0": 95772,
+              "verify_v1": 60277,
+              "top5_ids": [
+                95772,
+                28999,
+                95779,
+                108812,
+                95822
+              ],
+              "top5_logits": [
+                16.125,
+                15.6875,
+                15.625,
+                14.8125,
+                14.75
+              ],
+              "top1_top2_margin": 0.4375,
+              "accepted_at_step1": true
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              99945,
+              3709,
+              98618,
+              97909,
+              108695,
+              97792,
+              96671,
+              3817
+            ],
+            "mtp_tokens": [
+              99945,
+              3709,
+              96540,
+              100697,
+              103725,
+              95772,
+              103910,
+              95882
+            ],
+            "graph_text": "优化，用于避免重复计算历史 token",
+            "mtp_text": "优化，它允许模型在生成新"
+          },
+          "graph_tpot_ms": 15.38,
+          "mtp_tpot_ms": 13.24,
+          "mtp_accept_rate_pct": 75.34,
+          "mtp_accepts": 55,
+          "mtp_rejects": 18
+        },
+        "en": {
+          "prompt_len": 27,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 2,
+          "exact_prefix_tokens": 2,
+          "rejects_before_first_diff": 1,
+          "step1_logit_comparison": {
+            "max_abs_err": 4.5,
+            "mean_abs_err": 0.770456,
+            "cos_sim": 0.9157251,
+            "graph_step1": {
+              "top5_ids": [
+                32,
+                12,
+                4205,
+                262,
+                16
+              ],
+              "top5_logits": [
+                19.375,
+                17.375,
+                16.5,
+                16.375,
+                16.25
+              ],
+              "top1_top2_margin": 2.0
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 77517,
+              "verify_v0": 32,
+              "verify_v1": 11817,
+              "top5_ids": [
+                32,
+                12,
+                16,
+                220,
+                64
+              ],
+              "top5_logits": [
+                19.875,
+                19.25,
+                17.375,
+                17.25,
+                15.875
+              ],
+              "top1_top2_margin": 0.625,
+              "accepted_at_step1": false
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              198,
+              32,
+              13,
+              11817,
+              82,
+              21054,
+              279,
+              1144
+            ],
+            "mtp_tokens": [
+              198,
+              32,
+              8,
+              11817,
+              82,
+              829,
+              54275,
+              9705
+            ],
+            "graph_text": "\nA. Graphs eliminate the need",
+            "mtp_text": "\nA) Graphs pre-record kernel"
+          },
+          "graph_tpot_ms": 13.5,
+          "mtp_tpot_ms": 10.57,
+          "mtp_accept_rate_pct": 76.39,
+          "mtp_accepts": 55,
+          "mtp_rejects": 17
+        },
+        "code": {
+          "prompt_len": 31,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 29,
+          "exact_prefix_tokens": 29,
+          "rejects_before_first_diff": 1,
+          "step1_logit_comparison": {
+            "max_abs_err": 0.171875,
+            "mean_abs_err": 0.023085,
+            "cos_sim": 0.9999068,
+            "graph_step1": {
+              "top5_ids": [
+                43072,
+                496,
+                436,
+                8487,
+                18722
+              ],
+              "top5_logits": [
+                20.75,
+                17.625,
+                16.625,
+                15.1875,
+                14.875
+              ],
+              "top1_top2_margin": 3.125
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 436,
+              "verify_v0": 43072,
+              "verify_v1": 34810,
+              "top5_ids": [
+                43072,
+                496,
+                436,
+                8487,
+                18722
+              ],
+              "top5_logits": [
+                20.875,
+                17.625,
+                16.625,
+                15.1875,
+                14.875
+              ],
+              "top1_top2_margin": 3.25,
+              "accepted_at_step1": false
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              25,
+              514,
+              8,
+              1411,
+              514,
+              25,
+              198,
+              285
+            ],
+            "mtp_tokens": [
+              25,
+              514,
+              11,
+              869,
+              8,
+              1411,
+              514,
+              25
+            ],
+            "graph_text": ": int) -> int:\n       ",
+            "mtp_text": ": int, value) -> int:"
+          },
+          "graph_tpot_ms": 13.9,
+          "mtp_tpot_ms": 11.04,
+          "mtp_accept_rate_pct": 82.86,
+          "mtp_accepts": 58,
+          "mtp_rejects": 12
+        },
+        "math": {
+          "prompt_len": 70,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 64,
+          "exact_prefix_tokens": 64,
+          "rejects_before_first_diff": 7,
+          "step1_logit_comparison": {
+            "max_abs_err": 1.210938,
+            "mean_abs_err": 0.171995,
+            "cos_sim": 0.995182,
+            "graph_step1": {
+              "top5_ids": [
+                760,
+                1206,
+                8046,
+                5170,
+                332
+              ],
+              "top5_logits": [
+                19.625,
+                18.875,
+                17.375,
+                17.375,
+                16.875
+              ],
+              "top1_top2_margin": 0.75
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 16,
+              "verify_v0": 760,
+              "verify_v1": 13,
+              "top5_ids": [
+                760,
+                1206,
+                5170,
+                8046,
+                332
+              ],
+              "top5_logits": [
+                19.5,
+                18.875,
+                17.5,
+                17.375,
+                16.875
+              ],
+              "top1_top2_margin": 0.625,
+              "accepted_at_step1": false
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              18295,
+              13,
+              8500,
+              6369,
+              411,
+              2702,
+              795,
+              7867
+            ],
+            "mtp_tokens": [
+              18295,
+              13,
+              561,
+              4570,
+              48184,
+              37972,
+              369,
+              10521
+            ],
+            "graph_text": " GB. Dividing this total data volume",
+            "mtp_text": " GB. The lower-bound latency is determined"
+          },
+          "graph_tpot_ms": 13.69,
+          "mtp_tpot_ms": 10.22,
+          "mtp_accept_rate_pct": 82.86,
+          "mtp_accepts": 58,
+          "mtp_rejects": 12
+        },
+        "qa": {
+          "prompt_len": 34,
+          "gen_tokens": 128,
+          "exact_match_graph_vs_mtp": false,
+          "first_diff": 7,
+          "exact_prefix_tokens": 7,
+          "rejects_before_first_diff": 1,
+          "step1_logit_comparison": {
+            "max_abs_err": 2.578125,
+            "mean_abs_err": 0.367662,
+            "cos_sim": 0.9730851,
+            "graph_step1": {
+              "top5_ids": [
+                16,
+                12,
+                91,
+                4100,
+                220
+              ],
+              "top5_logits": [
+                19.125,
+                18.875,
+                17.75,
+                17.375,
+                16.625
+              ],
+              "top1_top2_margin": 0.25
+            },
+            "mtp_step1": {
+              "draft_tok_at_step1": 12,
+              "verify_v0": 16,
+              "verify_v1": 2972,
+              "top5_ids": [
+                16,
+                12,
+                91,
+                220,
+                4100
+              ],
+              "top5_logits": [
+                19.625,
+                19.0,
+                18.375,
+                17.0,
+                16.875
+              ],
+              "top1_top2_margin": 0.625,
+              "accepted_at_step1": false
+            }
+          },
+          "diff_context": {
+            "graph_tokens": [
+              4100,
+              92217,
+              1369,
+              2271,
+              6326,
+              321,
+              6009,
+              13914
+            ],
+            "mtp_tokens": [
+              4100,
+              92217,
+              326,
+              37740,
+              6326,
+              14208,
+              321,
+              91613
+            ],
+            "graph_text": "TP**: Shards attention and expert weights",
+            "mtp_text": "TP**: Splits attention heads and MLP"
+          },
+          "graph_tpot_ms": 13.17,
+          "mtp_tpot_ms": 11.16,
+          "mtp_accept_rate_pct": 70.67,
+          "mtp_accepts": 53,
+          "mtp_rejects": 22
+        }
+      }
+    },
+    "cache_modes": {
+      "summary": {
+        "cold_empty": {
+          "graph_tok_s": {
+            "mean": 63.266,
+            "p50": 68.75,
+            "min": 43.12,
+            "max": 71.2
+          },
+          "graph_tpot_ms": {
+            "mean": 16.37,
+            "p50": 14.54,
+            "min": 14.05,
+            "max": 23.19
+          },
+          "graph_decode_hit_pct": {
+            "mean": 94.2,
+            "p50": 93.84,
+            "min": 93.5,
+            "max": 95.51
+          },
+          "mtp_tok_s": {
+            "mean": 66.562,
+            "p50": 73.11,
+            "min": 35.28,
+            "max": 78.25
+          },
+          "mtp_tpot_ms": {
+            "mean": 16.436,
+            "p50": 13.68,
+            "min": 12.78,
+            "max": 28.34
+          },
+          "mtp_decode_hit_pct": {
+            "mean": 93.948,
+            "p50": 94.08,
+            "min": 92.39,
+            "max": 95.64
+          },
+          "mtp_accept_rate_pct": {
+            "mean": 77.624,
+            "p50": 76.39,
+            "min": 70.67,
+            "max": 82.86
+          }
+        },
+        "uniform_prewarm": {
+          "graph_tok_s": {
+            "mean": 67.892,
+            "p50": 67.02,
+            "min": 64.21,
+            "max": 75.6
+          },
+          "graph_tpot_ms": {
+            "mean": 14.778,
+            "p50": 14.92,
+            "min": 13.23,
+            "max": 15.57
+          },
+          "graph_decode_hit_pct": {
+            "mean": 96.004,
+            "p50": 95.91,
+            "min": 95.62,
+            "max": 96.48
+          },
+          "mtp_tok_s": {
+            "mean": 69.732,
+            "p50": 75.67,
+            "min": 36.3,
+            "max": 86.1
+          },
+          "mtp_tpot_ms": {
+            "mean": 15.794,
+            "p50": 13.21,
+            "min": 11.61,
+            "max": 27.55
+          },
+          "mtp_decode_hit_pct": {
+            "mean": 95.85,
+            "p50": 96.09,
+            "min": 94.72,
+            "max": 96.58
+          },
+          "mtp_accept_rate_pct": {
+            "mean": 77.624,
+            "p50": 76.39,
+            "min": 70.67,
+            "max": 82.86
+          }
+        },
+        "cross_domain_stream": {
+          "graph_tok_s": {
+            "mean": 80.261,
+            "p50": 80.49,
+            "min": 78.44,
+            "max": 83.02
+          },
+          "graph_tpot_ms": {
+            "mean": 12.463,
+            "p50": 12.42,
+            "min": 12.04,
+            "max": 12.75
+          },
+          "graph_decode_hit_pct": {
+            "mean": 97.307,
+            "p50": 97.32,
+            "min": 96.31,
+            "max": 98.46
+          },
+          "mtp_tok_s": {
+            "mean": 92.197,
+            "p50": 93.05,
+            "min": 87.53,
+            "max": 96.71
+          },
+          "mtp_tpot_ms": {
+            "mean": 10.86,
+            "p50": 10.75,
+            "min": 10.34,
+            "max": 11.43
+          },
+          "mtp_decode_hit_pct": {
+            "mean": 97.263,
+            "p50": 97.26,
+            "min": 95.94,
+            "max": 98.58
+          },
+          "mtp_accept_rate_pct": {
+            "mean": 76.461,
+            "p50": 76.39,
+            "min": 69.33,
+            "max": 82.86
+          }
+        },
+        "warm_repeat": {
+          "graph_tok_s": {
+            "mean": 78.744,
+            "p50": 81.74,
+            "min": 53.82,
+            "max": 88.27
+          },
+          "graph_tpot_ms": {
+            "mean": 13.142,
+            "p50": 12.23,
+            "min": 11.33,
+            "max": 18.58
+          },
+          "graph_decode_hit_pct": {
+            "mean": 100.0,
+            "p50": 100.0,
+            "min": 100.0,
+            "max": 100.0
+          },
+          "mtp_tok_s": {
+            "mean": 91.478,
+            "p50": 91.69,
+            "min": 69.11,
+            "max": 106.84
+          },
+          "mtp_tpot_ms": {
+            "mean": 11.172,
+            "p50": 10.91,
+            "min": 9.36,
+            "max": 14.47
+          },
+          "mtp_decode_hit_pct": {
+            "mean": 98.87,
+            "p50": 99.08,
+            "min": 97.98,
+            "max": 99.15
+          },
+          "mtp_accept_rate_pct": {
+            "mean": 77.624,
+            "p50": 76.39,
+            "min": 70.67,
+            "max": 82.86
+          }
+        }
+      },
+      "regimes": {
+        "cold_empty": {
+          "zh": {
+            "graph": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 1106.52,
+              "tpot_ms": 14.54,
+              "decode_tok_s": 68.75,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2599,
+                "evictions": 0,
+                "h2d_gb": 7.6161,
+                "resident_count": 2599
+              },
+              "decode_cache": {
+                "hit_rate_pct": 94.48,
+                "hits": 38396,
+                "misses": 2244,
+                "evictions": 0,
+                "h2d_gb": 6.5758,
+                "resident_count": 4843
+              }
+            },
+            "mtp": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 1064.48,
+              "tpot_ms": 13.39,
+              "decode_tok_s": 74.69,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 18,
+              "accept_rate_pct": 75.34,
+              "target_forwards": 74,
+              "target_forward_reduction_pct": 42.19,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2599,
+                "evictions": 0,
+                "h2d_gb": 7.6161,
+                "resident_count": 2599
+              },
+              "decode_cache": {
+                "hit_rate_pct": 94.08,
+                "hits": 39406,
+                "misses": 2479,
+                "evictions": 0,
+                "h2d_gb": 7.2645,
+                "resident_count": 5078
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "en": {
+            "graph": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 817.22,
+              "tpot_ms": 14.05,
+              "decode_tok_s": 71.2,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2571,
+                "evictions": 0,
+                "h2d_gb": 7.5341,
+                "resident_count": 2571
+              },
+              "decode_cache": {
+                "hit_rate_pct": 93.84,
+                "hits": 38135,
+                "misses": 2505,
+                "evictions": 0,
+                "h2d_gb": 7.3407,
+                "resident_count": 5076
+              }
+            },
+            "mtp": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 934.38,
+              "tpot_ms": 13.99,
+              "decode_tok_s": 71.48,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 17,
+              "accept_rate_pct": 76.39,
+              "target_forwards": 73,
+              "target_forward_reduction_pct": 42.97,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2571,
+                "evictions": 0,
+                "h2d_gb": 7.5341,
+                "resident_count": 2571
+              },
+              "decode_cache": {
+                "hit_rate_pct": 93.43,
+                "hits": 39338,
+                "misses": 2767,
+                "evictions": 0,
+                "h2d_gb": 8.1084,
+                "resident_count": 5338
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "code": {
+            "graph": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 1537.76,
+              "tpot_ms": 15.62,
+              "decode_tok_s": 64.04,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2945,
+                "evictions": 0,
+                "h2d_gb": 8.63,
+                "resident_count": 2945
+              },
+              "decode_cache": {
+                "hit_rate_pct": 93.5,
+                "hits": 37997,
+                "misses": 2643,
+                "evictions": 0,
+                "h2d_gb": 7.7451,
+                "resident_count": 5588
+              }
+            },
+            "mtp": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 3043.09,
+              "tpot_ms": 28.34,
+              "decode_tok_s": 35.28,
+              "peak_vram_gib": 24.41,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2945,
+                "evictions": 0,
+                "h2d_gb": 8.63,
+                "resident_count": 2945
+              },
+              "decode_cache": {
+                "hit_rate_pct": 92.39,
+                "hits": 37329,
+                "misses": 3075,
+                "evictions": 0,
+                "h2d_gb": 9.011,
+                "resident_count": 6020
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "math": {
+            "graph": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 5283.89,
+              "tpot_ms": 23.19,
+              "decode_tok_s": 43.12,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 4059,
+                "evictions": 0,
+                "h2d_gb": 11.8945,
+                "resident_count": 4059
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.51,
+                "hits": 38814,
+                "misses": 1826,
+                "evictions": 0,
+                "h2d_gb": 5.3509,
+                "resident_count": 5885
+              }
+            },
+            "mtp": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 2450.9,
+              "tpot_ms": 12.78,
+              "decode_tok_s": 78.25,
+              "peak_vram_gib": 24.42,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 4059,
+                "evictions": 0,
+                "h2d_gb": 11.8945,
+                "resident_count": 4059
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.64,
+                "hits": 39590,
+                "misses": 1806,
+                "evictions": 0,
+                "h2d_gb": 5.2923,
+                "resident_count": 5865
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "qa": {
+            "graph": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 1157.41,
+              "tpot_ms": 14.45,
+              "decode_tok_s": 69.22,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2617,
+                "evictions": 0,
+                "h2d_gb": 7.6689,
+                "resident_count": 2617
+              },
+              "decode_cache": {
+                "hit_rate_pct": 93.67,
+                "hits": 38066,
+                "misses": 2574,
+                "evictions": 0,
+                "h2d_gb": 7.5429,
+                "resident_count": 5191
+              }
+            },
+            "mtp": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 1007.51,
+              "tpot_ms": 13.68,
+              "decode_tok_s": 73.11,
+              "peak_vram_gib": 24.41,
+              "accepts": 53,
+              "rejects": 22,
+              "accept_rate_pct": 70.67,
+              "target_forwards": 76,
+              "target_forward_reduction_pct": 40.62,
+              "prefill_cache": {
+                "hit_rate_pct": 0.0,
+                "hits": 0,
+                "misses": 2617,
+                "evictions": 0,
+                "h2d_gb": 7.6689,
+                "resident_count": 2617
+              },
+              "decode_cache": {
+                "hit_rate_pct": 94.2,
+                "hits": 41121,
+                "misses": 2534,
+                "evictions": 0,
+                "h2d_gb": 7.4256,
+                "resident_count": 5151
+              },
+              "first_verify_diag": {}
+            }
+          }
+        },
+        "uniform_prewarm": {
+          "zh": {
+            "graph": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 866.24,
+              "tpot_ms": 13.23,
+              "decode_tok_s": 75.6,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.83,
+                "hits": 1581,
+                "misses": 1018,
+                "evictions": 994,
+                "h2d_gb": 2.9832,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.31,
+                "hits": 39140,
+                "misses": 1500,
+                "evictions": 1500,
+                "h2d_gb": 4.3956,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 845.59,
+              "tpot_ms": 12.8,
+              "decode_tok_s": 78.15,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 18,
+              "accept_rate_pct": 75.34,
+              "target_forwards": 74,
+              "target_forward_reduction_pct": 42.19,
+              "prefill_cache": {
+                "hit_rate_pct": 60.83,
+                "hits": 1581,
+                "misses": 1018,
+                "evictions": 994,
+                "h2d_gb": 2.9832,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.12,
+                "hits": 41532,
+                "misses": 1678,
+                "evictions": 1678,
+                "h2d_gb": 4.9172,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "en": {
+            "graph": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 1039.12,
+              "tpot_ms": 14.92,
+              "decode_tok_s": 67.02,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.87,
+                "hits": 1565,
+                "misses": 1006,
+                "evictions": 982,
+                "h2d_gb": 2.948,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.91,
+                "hits": 38978,
+                "misses": 1662,
+                "evictions": 1662,
+                "h2d_gb": 4.8703,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 1137.13,
+              "tpot_ms": 13.21,
+              "decode_tok_s": 75.67,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 17,
+              "accept_rate_pct": 76.39,
+              "target_forwards": 73,
+              "target_forward_reduction_pct": 42.97,
+              "prefill_cache": {
+                "hit_rate_pct": 60.87,
+                "hits": 1565,
+                "misses": 1006,
+                "evictions": 982,
+                "h2d_gb": 2.948,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.74,
+                "hits": 41173,
+                "misses": 1834,
+                "evictions": 1834,
+                "h2d_gb": 5.3744,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "code": {
+            "graph": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 1352.73,
+              "tpot_ms": 14.88,
+              "decode_tok_s": 67.21,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.14,
+                "hits": 1771,
+                "misses": 1174,
+                "evictions": 1150,
+                "h2d_gb": 3.4403,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.62,
+                "hits": 38858,
+                "misses": 1782,
+                "evictions": 1782,
+                "h2d_gb": 5.222,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 1314.85,
+              "tpot_ms": 13.8,
+              "decode_tok_s": 72.44,
+              "peak_vram_gib": 24.41,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 60.14,
+                "hits": 1771,
+                "misses": 1174,
+                "evictions": 1150,
+                "h2d_gb": 3.4403,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 94.72,
+                "hits": 38982,
+                "misses": 2174,
+                "evictions": 2174,
+                "h2d_gb": 6.3707,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "math": {
+            "graph": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 1818.84,
+              "tpot_ms": 15.29,
+              "decode_tok_s": 65.42,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.01,
+                "hits": 2436,
+                "misses": 1623,
+                "evictions": 1599,
+                "h2d_gb": 4.756,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.48,
+                "hits": 39208,
+                "misses": 1432,
+                "evictions": 1432,
+                "h2d_gb": 4.1963,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 4767.36,
+              "tpot_ms": 27.55,
+              "decode_tok_s": 36.3,
+              "peak_vram_gib": 24.42,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 60.01,
+                "hits": 2436,
+                "misses": 1623,
+                "evictions": 1599,
+                "h2d_gb": 4.756,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.58,
+                "hits": 40498,
+                "misses": 1433,
+                "evictions": 1433,
+                "h2d_gb": 4.1993,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "qa": {
+            "graph": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 2020.91,
+              "tpot_ms": 15.57,
+              "decode_tok_s": 64.21,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.34,
+                "hits": 1579,
+                "misses": 1038,
+                "evictions": 1014,
+                "h2d_gb": 3.0418,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.7,
+                "hits": 38891,
+                "misses": 1749,
+                "evictions": 1749,
+                "h2d_gb": 5.1253,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 683.96,
+              "tpot_ms": 11.61,
+              "decode_tok_s": 86.1,
+              "peak_vram_gib": 24.41,
+              "accepts": 53,
+              "rejects": 22,
+              "accept_rate_pct": 70.67,
+              "target_forwards": 76,
+              "target_forward_reduction_pct": 40.62,
+              "prefill_cache": {
+                "hit_rate_pct": 60.34,
+                "hits": 1579,
+                "misses": 1038,
+                "evictions": 1014,
+                "h2d_gb": 3.0418,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.09,
+                "hits": 42894,
+                "misses": 1744,
+                "evictions": 1744,
+                "h2d_gb": 5.1106,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          }
+        },
+        "cross_domain_stream": {
+          "zh": {
+            "graph": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 603.28,
+              "tpot_ms": 12.74,
+              "decode_tok_s": 78.48,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 60.83,
+                "hits": 1581,
+                "misses": 1018,
+                "evictions": 994,
+                "h2d_gb": 2.9832,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.31,
+                "hits": 39140,
+                "misses": 1500,
+                "evictions": 1500,
+                "h2d_gb": 4.3956,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 621.41,
+              "tpot_ms": 11.25,
+              "decode_tok_s": 88.91,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 18,
+              "accept_rate_pct": 75.34,
+              "target_forwards": 74,
+              "target_forward_reduction_pct": 42.19,
+              "prefill_cache": {
+                "hit_rate_pct": 60.83,
+                "hits": 1581,
+                "misses": 1018,
+                "evictions": 994,
+                "h2d_gb": 2.9832,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.12,
+                "hits": 41532,
+                "misses": 1678,
+                "evictions": 1678,
+                "h2d_gb": 4.9172,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "en": {
+            "graph": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 557.46,
+              "tpot_ms": 12.42,
+              "decode_tok_s": 80.49,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 78.69,
+                "hits": 2023,
+                "misses": 548,
+                "evictions": 548,
+                "h2d_gb": 1.6059,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.32,
+                "hits": 39552,
+                "misses": 1088,
+                "evictions": 1088,
+                "h2d_gb": 3.1883,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 574.11,
+              "tpot_ms": 10.65,
+              "decode_tok_s": 93.91,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 17,
+              "accept_rate_pct": 76.39,
+              "target_forwards": 73,
+              "target_forward_reduction_pct": 42.97,
+              "prefill_cache": {
+                "hit_rate_pct": 78.3,
+                "hits": 2013,
+                "misses": 558,
+                "evictions": 558,
+                "h2d_gb": 1.6352,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.19,
+                "hits": 42583,
+                "misses": 1230,
+                "evictions": 1230,
+                "h2d_gb": 3.6044,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "code": {
+            "graph": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 640.08,
+              "tpot_ms": 12.75,
+              "decode_tok_s": 78.44,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 77.72,
+                "hits": 2289,
+                "misses": 656,
+                "evictions": 656,
+                "h2d_gb": 1.9223,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.43,
+                "hits": 39191,
+                "misses": 1449,
+                "evictions": 1449,
+                "h2d_gb": 4.2462,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 641.52,
+              "tpot_ms": 10.96,
+              "decode_tok_s": 91.26,
+              "peak_vram_gib": 24.41,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 77.72,
+                "hits": 2289,
+                "misses": 656,
+                "evictions": 656,
+                "h2d_gb": 1.9223,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 95.94,
+                "hits": 40042,
+                "misses": 1695,
+                "evictions": 1695,
+                "h2d_gb": 4.967,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "math": {
+            "graph": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 893.89,
+              "tpot_ms": 12.71,
+              "decode_tok_s": 78.66,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 70.31,
+                "hits": 2854,
+                "misses": 1205,
+                "evictions": 1205,
+                "h2d_gb": 3.5311,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 96.82,
+                "hits": 39349,
+                "misses": 1291,
+                "evictions": 1291,
+                "h2d_gb": 3.7831,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 906.03,
+              "tpot_ms": 10.34,
+              "decode_tok_s": 96.71,
+              "peak_vram_gib": 24.42,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 67.38,
+                "hits": 2735,
+                "misses": 1324,
+                "evictions": 1324,
+                "h2d_gb": 3.8799,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.26,
+                "hits": 41118,
+                "misses": 1160,
+                "evictions": 1160,
+                "h2d_gb": 3.3993,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "qa": {
+            "graph": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 563.65,
+              "tpot_ms": 12.3,
+              "decode_tok_s": 81.29,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 82.96,
+                "hits": 2171,
+                "misses": 446,
+                "evictions": 446,
+                "h2d_gb": 1.307,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.87,
+                "hits": 39773,
+                "misses": 867,
+                "evictions": 867,
+                "h2d_gb": 2.5407,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 577.53,
+              "tpot_ms": 10.64,
+              "decode_tok_s": 94.01,
+              "peak_vram_gib": 24.41,
+              "accepts": 53,
+              "rejects": 22,
+              "accept_rate_pct": 70.67,
+              "target_forwards": 76,
+              "target_forward_reduction_pct": 40.62,
+              "prefill_cache": {
+                "hit_rate_pct": 82.69,
+                "hits": 2164,
+                "misses": 453,
+                "evictions": 453,
+                "h2d_gb": 1.3275,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 98.14,
+                "hits": 44988,
+                "misses": 852,
+                "evictions": 852,
+                "h2d_gb": 2.4967,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "zh2": {
+            "graph": {
+              "prompt_len": 38,
+              "gen_tokens": 128,
+              "ttft_ms": 637.6,
+              "tpot_ms": 12.04,
+              "decode_tok_s": 83.02,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 72.63,
+                "hits": 2080,
+                "misses": 784,
+                "evictions": 784,
+                "h2d_gb": 2.2974,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 98.46,
+                "hits": 40014,
+                "misses": 626,
+                "evictions": 626,
+                "h2d_gb": 1.8344,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 38,
+              "gen_tokens": 128,
+              "ttft_ms": 685.32,
+              "tpot_ms": 10.75,
+              "decode_tok_s": 93.05,
+              "peak_vram_gib": 24.41,
+              "accepts": 52,
+              "rejects": 23,
+              "accept_rate_pct": 69.33,
+              "target_forwards": 76,
+              "target_forward_reduction_pct": 40.62,
+              "prefill_cache": {
+                "hit_rate_pct": 72.97,
+                "hits": 2090,
+                "misses": 774,
+                "evictions": 774,
+                "h2d_gb": 2.2681,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 98.58,
+                "hits": 45649,
+                "misses": 659,
+                "evictions": 659,
+                "h2d_gb": 1.9311,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "en2": {
+            "graph": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 630.12,
+              "tpot_ms": 12.28,
+              "decode_tok_s": 81.45,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 80.21,
+                "hits": 2383,
+                "misses": 588,
+                "evictions": 588,
+                "h2d_gb": 1.7231,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.94,
+                "hits": 39801,
+                "misses": 839,
+                "evictions": 839,
+                "h2d_gb": 2.4586,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 855.53,
+              "tpot_ms": 11.43,
+              "decode_tok_s": 87.53,
+              "peak_vram_gib": 24.41,
+              "accepts": 56,
+              "rejects": 16,
+              "accept_rate_pct": 77.78,
+              "target_forwards": 73,
+              "target_forward_reduction_pct": 42.97,
+              "prefill_cache": {
+                "hit_rate_pct": 79.0,
+                "hits": 2347,
+                "misses": 624,
+                "evictions": 624,
+                "h2d_gb": 1.8286,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.61,
+                "hits": 42585,
+                "misses": 1043,
+                "evictions": 1043,
+                "h2d_gb": 3.0564,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          }
+        },
+        "warm_repeat": {
+          "zh": {
+            "graph": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 2984.65,
+              "tpot_ms": 18.58,
+              "decode_tok_s": 53.82,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2599,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 40640,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 29,
+              "gen_tokens": 128,
+              "ttft_ms": 4028.0,
+              "tpot_ms": 14.47,
+              "decode_tok_s": 69.11,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 18,
+              "accept_rate_pct": 75.34,
+              "target_forwards": 74,
+              "target_forward_reduction_pct": 42.19,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2599,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 99.08,
+                "hits": 45190,
+                "misses": 419,
+                "evictions": 419,
+                "h2d_gb": 1.2278,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "en": {
+            "graph": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 1037.76,
+              "tpot_ms": 12.23,
+              "decode_tok_s": 81.74,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2571,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 40640,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 27,
+              "gen_tokens": 128,
+              "ttft_ms": 1077.38,
+              "tpot_ms": 10.91,
+              "decode_tok_s": 91.69,
+              "peak_vram_gib": 24.41,
+              "accepts": 55,
+              "rejects": 17,
+              "accept_rate_pct": 76.39,
+              "target_forwards": 73,
+              "target_forward_reduction_pct": 42.97,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2571,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 99.1,
+                "hits": 44795,
+                "misses": 408,
+                "evictions": 408,
+                "h2d_gb": 1.1956,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "code": {
+            "graph": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 1220.05,
+              "tpot_ms": 12.23,
+              "decode_tok_s": 81.74,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2945,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 40640,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 31,
+              "gen_tokens": 128,
+              "ttft_ms": 1238.59,
+              "tpot_ms": 10.98,
+              "decode_tok_s": 91.1,
+              "peak_vram_gib": 24.41,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2945,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 97.98,
+                "hits": 42163,
+                "misses": 869,
+                "evictions": 869,
+                "h2d_gb": 2.5465,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "math": {
+            "graph": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 730.88,
+              "tpot_ms": 11.33,
+              "decode_tok_s": 88.27,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 4059,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 40640,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 70,
+              "gen_tokens": 128,
+              "ttft_ms": 758.76,
+              "tpot_ms": 9.36,
+              "decode_tok_s": 106.84,
+              "peak_vram_gib": 24.42,
+              "accepts": 58,
+              "rejects": 12,
+              "accept_rate_pct": 82.86,
+              "target_forwards": 71,
+              "target_forward_reduction_pct": 44.53,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 4059,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 99.15,
+                "hits": 43526,
+                "misses": 371,
+                "evictions": 371,
+                "h2d_gb": 1.0872,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          },
+          "qa": {
+            "graph": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 504.34,
+              "tpot_ms": 11.34,
+              "decode_tok_s": 88.15,
+              "peak_vram_gib": 24.41,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2617,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 40640,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              }
+            },
+            "mtp": {
+              "prompt_len": 34,
+              "gen_tokens": 128,
+              "ttft_ms": 537.57,
+              "tpot_ms": 10.14,
+              "decode_tok_s": 98.65,
+              "peak_vram_gib": 24.41,
+              "accepts": 53,
+              "rejects": 22,
+              "accept_rate_pct": 70.67,
+              "target_forwards": 76,
+              "target_forward_reduction_pct": 40.62,
+              "prefill_cache": {
+                "hit_rate_pct": 100.0,
+                "hits": 2617,
+                "misses": 0,
+                "evictions": 0,
+                "h2d_gb": 0.0,
+                "resident_count": 6144
+              },
+              "decode_cache": {
+                "hit_rate_pct": 99.04,
+                "hits": 46329,
+                "misses": 451,
+                "evictions": 451,
+                "h2d_gb": 1.3216,
+                "resident_count": 6144
+              },
+              "first_verify_diag": {}
+            }
+          }
+        }
+      }
+    },
+    "context_ladder": {
+      "rows": [
+        {
+          "prompt_len": 128,
+          "gen_tokens": 128,
+          "eager": {
+            "ttft_ms": 1140.91,
+            "tpot_ms": 79.73,
+            "decode_tok_s": 12.54,
+            "peak_vram_gib": 24.42
+          },
+          "graph": {
+            "prompt_len": 128,
+            "gen_tokens": 128,
+            "ttft_ms": 2174.42,
+            "tpot_ms": 13.71,
+            "decode_tok_s": 72.93,
+            "peak_vram_gib": 24.42,
+            "prefill_cache": {
+              "hit_rate_pct": 59.63,
+              "hits": 2995,
+              "misses": 2028,
+              "evictions": 2004,
+              "h2d_gb": 5.9429,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 98.23,
+              "hits": 39920,
+              "misses": 720,
+              "evictions": 720,
+              "h2d_gb": 2.1099,
+              "resident_count": 6144
+            }
+          },
+          "mtp": {
+            "prompt_len": 128,
+            "gen_tokens": 128,
+            "ttft_ms": 1898.06,
+            "tpot_ms": 10.12,
+            "decode_tok_s": 98.77,
+            "peak_vram_gib": 24.42,
+            "accepts": 55,
+            "rejects": 17,
+            "accept_rate_pct": 76.39,
+            "target_forwards": 73,
+            "target_forward_reduction_pct": 42.97,
+            "prefill_cache": {
+              "hit_rate_pct": 59.63,
+              "hits": 2995,
+              "misses": 2028,
+              "evictions": 2004,
+              "h2d_gb": 5.9429,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 98.31,
+              "hits": 43498,
+              "misses": 746,
+              "evictions": 746,
+              "h2d_gb": 2.1861,
+              "resident_count": 6144
+            },
+            "first_verify_diag": {}
+          }
+        },
+        {
+          "prompt_len": 512,
+          "gen_tokens": 128,
+          "eager": {
+            "ttft_ms": 2339.13,
+            "tpot_ms": 101.09,
+            "decode_tok_s": 9.89,
+            "peak_vram_gib": 24.48
+          },
+          "graph": {
+            "prompt_len": 512,
+            "gen_tokens": 128,
+            "ttft_ms": 3615.11,
+            "tpot_ms": 14.58,
+            "decode_tok_s": 68.59,
+            "peak_vram_gib": 24.48,
+            "prefill_cache": {
+              "hit_rate_pct": 7.77,
+              "hits": 559,
+              "misses": 6639,
+              "evictions": 6615,
+              "h2d_gb": 19.4549,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 96.21,
+              "hits": 39098,
+              "misses": 1542,
+              "evictions": 1542,
+              "h2d_gb": 4.5187,
+              "resident_count": 6144
+            }
+          },
+          "mtp": {
+            "prompt_len": 512,
+            "gen_tokens": 128,
+            "ttft_ms": 3627.05,
+            "tpot_ms": 12.57,
+            "decode_tok_s": 79.58,
+            "peak_vram_gib": 24.48,
+            "accepts": 55,
+            "rejects": 17,
+            "accept_rate_pct": 76.39,
+            "target_forwards": 73,
+            "target_forward_reduction_pct": 42.97,
+            "prefill_cache": {
+              "hit_rate_pct": 7.77,
+              "hits": 559,
+              "misses": 6639,
+              "evictions": 6615,
+              "h2d_gb": 19.4549,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 96.28,
+              "hits": 42308,
+              "misses": 1633,
+              "evictions": 1633,
+              "h2d_gb": 4.7853,
+              "resident_count": 6144
+            },
+            "first_verify_diag": {}
+          }
+        },
+        {
+          "prompt_len": 1024,
+          "gen_tokens": 128,
+          "eager": {
+            "ttft_ms": 3631.07,
+            "tpot_ms": 87.73,
+            "decode_tok_s": 11.4,
+            "peak_vram_gib": 24.57
+          },
+          "graph": {
+            "prompt_len": 1024,
+            "gen_tokens": 128,
+            "ttft_ms": 3336.34,
+            "tpot_ms": 14.17,
+            "decode_tok_s": 70.56,
+            "peak_vram_gib": 24.57,
+            "prefill_cache": {
+              "hit_rate_pct": 5.36,
+              "hits": 409,
+              "misses": 7217,
+              "evictions": 7193,
+              "h2d_gb": 21.1487,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 95.15,
+              "hits": 38669,
+              "misses": 1971,
+              "evictions": 1971,
+              "h2d_gb": 5.7758,
+              "resident_count": 6144
+            }
+          },
+          "mtp": {
+            "prompt_len": 1024,
+            "gen_tokens": 128,
+            "ttft_ms": 2156.32,
+            "tpot_ms": 10.76,
+            "decode_tok_s": 92.96,
+            "peak_vram_gib": 24.63,
+            "accepts": 58,
+            "rejects": 11,
+            "accept_rate_pct": 84.06,
+            "target_forwards": 70,
+            "target_forward_reduction_pct": 45.31,
+            "prefill_cache": {
+              "hit_rate_pct": 5.36,
+              "hits": 409,
+              "misses": 7217,
+              "evictions": 7193,
+              "h2d_gb": 21.1487,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 95.43,
+              "hits": 39859,
+              "misses": 1909,
+              "evictions": 1909,
+              "h2d_gb": 5.5941,
+              "resident_count": 6144
+            },
+            "first_verify_diag": {}
+          }
+        },
+        {
+          "prompt_len": 1536,
+          "gen_tokens": 128,
+          "eager": {
+            "ttft_ms": 2180.17,
+            "tpot_ms": 48.65,
+            "decode_tok_s": 20.56,
+            "peak_vram_gib": 24.66
+          },
+          "graph": {
+            "prompt_len": 1536,
+            "gen_tokens": 128,
+            "ttft_ms": 2150.03,
+            "tpot_ms": 13.1,
+            "decode_tok_s": 76.34,
+            "peak_vram_gib": 24.66,
+            "prefill_cache": {
+              "hit_rate_pct": 5.21,
+              "hits": 406,
+              "misses": 7383,
+              "evictions": 7359,
+              "h2d_gb": 21.6352,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 95.31,
+              "hits": 38734,
+              "misses": 1906,
+              "evictions": 1906,
+              "h2d_gb": 5.5853,
+              "resident_count": 6144
+            }
+          },
+          "mtp": {
+            "prompt_len": 1536,
+            "gen_tokens": 128,
+            "ttft_ms": 3619.93,
+            "tpot_ms": 14.34,
+            "decode_tok_s": 69.76,
+            "peak_vram_gib": 24.66,
+            "accepts": 61,
+            "rejects": 6,
+            "accept_rate_pct": 91.04,
+            "target_forwards": 68,
+            "target_forward_reduction_pct": 46.88,
+            "prefill_cache": {
+              "hit_rate_pct": 5.21,
+              "hits": 406,
+              "misses": 7383,
+              "evictions": 7359,
+              "h2d_gb": 21.6352,
+              "resident_count": 6144
+            },
+            "decode_cache": {
+              "hit_rate_pct": 95.3,
+              "hits": 38678,
+              "misses": 1909,
+              "evictions": 1909,
+              "h2d_gb": 5.5941,
+              "resident_count": 6144
+            },
+            "first_verify_diag": {}
+          }
+        }
+      ]
+    },
+    "qsa_over_2048": {
+      "prompt_len": 2049,
+      "decode_steps": 4,
+      "prefill_ms": 4856.04,
+      "decode_tpot_ms": 158.74,
+      "prefill_logits_finite": true,
+      "all_logits_finite": true,
+      "peak_vram_gib": 25.28,
+      "generated_ids": [
+        561,
+        1328,
+        3074,
+        11668,
+        6126
+      ],
+      "decoded_preview": " The key single-GPU"
+    },
+    "breakdown": {
+      "num_steps": 16,
+      "per_step_ms": {
+        "embed_ms": 0.062,
+        "ple_consume_ms": 0.122,
+        "seg_a_ms": 9.541,
+        "sync_and_lru_ms": 1.038,
+        "seg_b_ms": 1.209,
+        "head_ms": 0.66,
+        "mtp_draft_1tok_ms": 1.026,
+        "sum_1pos_parts_ms": 12.633,
+        "uninstrumented_1pos_tpot_ms": 14.3
+      }
+    }
+  }
+}
