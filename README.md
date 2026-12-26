@@ -1,6 +1,8 @@
 # Qwen4-35B-A3B Single-GPU Inference Engine (RTX 5090 / Blackwell SM120)
 
-A from-scratch, single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB text footprint / 57B total parameters, 40-layer hybrid **30× Gated DeltaNet + 10× Qwen Sparse Attention + 4-stream Hyper-Connections + 256 FP8 Routed Experts + 19.07 GiB PLE N-gram Table + Native 1-Layer MTP**), achieving **112.86 tok/s (8.86 ms/tok, 6.58× vs Eager; 91.40 tok/s without MTP)** on a single **RTX 5090 32GB** via Host Offload, a **native CUDA C++ (`fp8_moe_cuda.cu` + `pybind11`) 2-kernel fused FP8 MoE engine (`1,293.8 GB/s` true cold GDDR7 VRAM = 81.9% measured hardware streaming ceiling, 79.24× vs PyTorch)**, fused Triton RMSNorm/HC kernels, zero-copy GQA Segmented CUDA Graphs, and Single-Graph MTP speculative decoding with zero-allocation state rollback.
+A from-scratch, single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB text footprint / 57B total parameters, 40-layer hybrid **30× Gated DeltaNet + 10× Qwen Sparse Attention + 4-stream Hyper-Connections + 256 FP8 Routed Experts + 19.07 GiB PLE N-gram Table + Native 1-Layer MTP**), achieving **93.05 tok/s cross-domain P50** and **112.86 tok/s warm peak (8.86 ms/tok, 6.58× vs Eager; 91.40 tok/s without MTP)** on a single **RTX 5090 32GB** via Host Offload, a **native CUDA C++ (`fp8_moe_cuda.cu` + `pybind11`) 2-kernel fused FP8 MoE engine (`1,293.8 GB/s` true cold GDDR7 VRAM = 81.9% measured hardware streaming ceiling, 79.24× vs PyTorch)**, fused Triton RMSNorm/HC kernels, zero-copy GQA Segmented CUDA Graphs, and Single-Graph MTP speculative decoding with zero-allocation state rollback.
+
+![Qwen4-35B-A3B Single-GPU Heterogeneous Architecture](docs/charts/fig1_system_architecture.png)
 
 ---
 
@@ -24,6 +26,22 @@ A from-scratch, single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB
 > - [`docs/benchmarks/qwen4_stage1_to_4_results.json`](docs/benchmarks/qwen4_stage1_to_4_results.json)
 > - [`docs/benchmarks/v3_1_validation_results.json`](docs/benchmarks/v3_1_validation_results.json)
 > - [`docs/benchmarks/qwen4_5090_nsys_stats.txt`](docs/benchmarks/qwen4_5090_nsys_stats.txt)
+
+---
+
+## Visual Benchmarks & Profiling Highlights
+
+### 1. Multi-Domain Cold / Uniform / Cross-Domain / Warm Cache Throughput
+![Cache Regimes and Cross-Domain Stream](docs/charts/fig2_cache_modes_and_cross_domain.png)
+
+### 2. 40-Layer Bisect: Fine-Grained MoE Batch-Invariance Routing Butterfly Effect (Layer 16)
+![40-Layer MoE Routing Bisect](docs/charts/fig3_layer16_moe_routing_bisect.png)
+
+### 3. Single-Token Critical-Path Breakdown & Context Length Scaling (128–1536 + 2049 Sparse QSA)
+![Critical-Path Breakdown and Context Scaling](docs/charts/fig4_breakdown_and_context_ladder.png)
+
+### 4. RTX 5090 Nsight Systems Nanosecond CUDA Graph Execution Timeline
+![Nsight Systems GPU Timeline](docs/charts/fig5_nsys_gpu_timeline.png)
 
 ---
 
@@ -59,6 +77,7 @@ qwen4-single-gpu-engine/
 │   ├── run_qwen4_suite.py              # End-to-end Stage 1–4 benchmark suite
 │   ├── run_v3_1_validation.py          # Resumable V3.1 validation suite (MTP diag, cold/warm cache, 128–1536 ladder, >2048 QSA)
 │   ├── bisect_mtp_layers.py            # Layer-by-layer 1-pos vs 2-pos hidden-state & MoE routing bisect tool
+│   ├── generate_v3_1_charts.py         # Reproducible matplotlib figure generator from raw V3.1 JSON & bisect logs
 │   └── run_nsys_captures.sh            # Nsight Systems profile + stats extraction script
 ├── tests/
 │   ├── test_v3_1_correctness.py        # CPU-runnable QSA 2047/2048/2049 mask, verify_alignment, and Graph bounds unit tests
@@ -66,6 +85,7 @@ qwen4-single-gpu-engine/
 │   └── test_full_pipeline_synthetic.py # 4-layer full pipeline + Graph parity + real 2-pos MTP Graph rollback tests
 └── docs/
     ├── stage1_blueprint.md
+    ├── charts/                         # Architecture, V3.1 cache/context/breakdown, Layer 16 bisect & nsys figures
     └── benchmarks/
         ├── FINAL_BENCHMARK_REPORT.md
         ├── cuda_vs_triton_fp8_results.json
