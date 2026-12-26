@@ -1,91 +1,100 @@
-# Qwen4-35B-A3B Single-GPU Inference Engine (RTX 5090 / Blackwell SM120)
+# Qwen4-35B-A3B 单卡推理引擎（RTX 5090 / Blackwell SM120）
 
-A from-scratch, single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB text footprint / 57B total parameters, 40-layer hybrid **30× Gated DeltaNet + 10× Qwen Sparse Attention + 4-stream Hyper-Connections + 256 FP8 Routed Experts + 19.07 GiB PLE N-gram Table + Native 1-Layer MTP**), achieving **93.05 tok/s cross-domain P50** and **112.86 tok/s warm peak (8.86 ms/tok, 6.58× vs Eager; 91.40 tok/s without MTP)** on a single **RTX 5090 32GB** via Host Offload, a **native CUDA C++ (`fp8_moe_cuda.cu` + `pybind11`) 2-kernel fused FP8 MoE engine (`1,293.8 GB/s` true cold GDDR7 VRAM = 81.9% measured hardware streaming ceiling, 79.24× vs PyTorch)**, fused Triton RMSNorm/HC kernels, zero-copy GQA Segmented CUDA Graphs, and Single-Graph MTP speculative decoding with zero-allocation state rollback.
+<p align="center">
+  <b>简体中文</b> | <a href="README_EN.md">English</a>
+</p>
 
-![Qwen4-35B-A3B Single-GPU Heterogeneous Architecture](docs/charts/fig1_system_architecture.png)
+面向 **Qwen4-35B-A3B-FP8**（55.19 GiB 纯文本权重，57B 总参数；40 层混合架构，含 **30 层 Gated DeltaNet、10 层 Qwen Sparse Attention、4 路 Hyper-Connections、256 个 FP8 路由专家、19.07 GiB PLE 词表与原生 1 层 MTP**）的从零手写单卡异构推理引擎。
+
+在单张 **RTX 5090 32 GB** 消费级显卡上，通过主机内存分级卸载、手写原生 CUDA C++（`fp8_moe_cuda.cu` 与 `pybind11`）双核融合 FP8 MoE 算子（**1,293.8 GB/s** 真冷 GDDR7 显存带宽，达实测硬件流式读上限 81.9%，较 PyTorch 提速 79.24 倍）、Triton 融合 RMSNorm 与 4 路 HC 核、82 段零拷贝 GQA 分段 CUDA Graph 以及原生单图 MTP 投机解码与零分配状态回滚，实测达到 **跨领域连续请求中位 93.05 tok/s**、**热缓存稳态峰值 112.86 tok/s（8.86 ms，较 Eager 提速 6.58 倍；无 MTP 91.40 tok/s）**。
+
+![Qwen4-35B-A3B 单卡异构推理引擎架构全景](docs/charts/fig1_system_architecture.png)
 
 ---
 
-## Key Measured Highlights (RTX 5090 32GB · PCIe 5.0 x16 · CUDA 12.8 · Triton 3.9.0)
+## 核心真机实测指标（RTX 5090 32 GB · PCIe 5.0 x16 · CUDA 12.8 · Triton 3.9.0）
 
-| Optimization Stage | Metric | Result (V3) | Notes & Evidence |
+| 优化阶段 | 指标维度 | 实测结果（V3 / V3.1） | 证据与说明 |
 |---|---|---|---|
-| **Hardware Baselines** | PCIe 5.0 H2D / GDDR7 Streaming Read | **56.06 GB/s (96.9% overlap)** / **1,579.5 GB/s** | `scripts/bench_pcie_h2d.py` & `probe_gddr7_read_bw` (256 MB) |
-| **Native CUDA C++ FP8 MoE (`fp8_moe_cuda.cu`)** | 192 MiB True Cold GDDR7 / 2-Tok MTP | **19.46 μs (79.24×)** / **1,293.8 GB/s** | **72.2% spec peak / 81.9% HW streaming ceiling**; zero-SMEM, `L1::evict_first`, 2-kernel fused `down+reduce`; 2-Tok **32.77 μs (+25% vs Triton v4)**; `cos=0.999983`, `max_err_vs_triton=0.0` |
-| **Triton FP8 MoE v4 Fallback (`fp8_moe.py`)** | 192 MiB True Cold GDDR7 | **19.97 μs (77.21×)** / **1,260.6 GB/s** | Dual-block `BK=256` + scalar `[128,128]` scale (`70.3%` peak) |
-| **Fused Triton RMSNorm / 4-Stream HC** | `nsys` Median per Launch | **0.90–1.25 μs** | `_rmsnorm_1pw` (1.22 μs), `_hc_mix_mean` (0.90 μs), `_hc_inject_add` (1.25 μs) |
-| **Stage 1: 19.07 GiB PLE Host Offload** | GPU VRAM / Async Consume | **0 GiB VRAM** / **88.5 μs** | 128-shard FP8 table in Host RAM; zero-copy `uint8` gather + double-buffered copy stream (100% Bit-Exact) |
-| **Stage 2: Dynamic LRU Expert Pool** | 1,024 → 6,144 GPU Slots (True O(1)) | Hit **53.1% → 89.3%** | Weight H2D **24.22 → 5.53 GB (-77.2%)** across 40 layers × 256 experts (30.01 GiB total) |
-| **Stage 3: Segmented CUDA Graphs (V3)** | 82 Graphs + Zero-Copy QSA (`enable_gqa`) | **58.31 → 10.94 ms/tok** | **91.40 tok/s (5.33× vs V3 Eager)**; eliminates 320 MiB/tok D2D copy; 64 B/layer D2H (`352 ns`) |
-| **Stage 4: Single-Graph MTP + Native CUDA C++** | Unsegmented MTP Graph + 2-Pos Verify | **8.86 ms/tok (112.86 tok/s)** | Warm steady-state ceiling (48 tok, **80.8% accept rate**, forwards **48 → 27**); `MTPGraphRunner` **1.03–1.18 ms**, **6.58× vs Eager / 1.23× vs Graph** |
-| **V3.1 Multi-Domain & Cache Validation** | 5 Domains × 4 Cache Modes + 128–1536 Ladder + 2049 QSA | **93.05 tok/s** cross-domain MTP P50 | Cold P50 **73.11 tok/s** (94.1% hit), Uniform **75.67**, Cross-domain **87.53–96.71** (97.3% hit), Warm up to **106.84**; `len=2049` QSA finite; GPU Graph rollback **`max_err=0.0`** |
+| **硬件物理基线** | PCIe 5.0 H2D 与 GDDR7 流式读上限 | **56.06 GB/s（96.9% 重叠）** 与 **1,579.5 GB/s** | `scripts/bench_pcie_h2d.py` 与 `probe_gddr7_read_bw`（256 MB） |
+| **原生 CUDA C++ FP8 MoE（`fp8_moe_cuda.cu`）** | 192 MiB 真冷 GDDR7 与双位置 MTP | **19.46 μs（79.24×）** 与 **1,293.8 GB/s** | 达标称峰值 72.2%、实测上限 81.9%；零共享内存、`L1::evict_first`、双核融合 `down+reduce`；双位置 **32.77 μs**（较 Triton v4 快 25%）；`cos=0.999983`，`max_err_vs_triton=0.0` |
+| **Triton FP8 MoE v4 回退核（`fp8_moe.py`）** | 192 MiB 真冷 GDDR7 | **19.97 μs（77.21×）** 与 **1,260.6 GB/s** | 双块 `BK=256` 展开加标量 `[128,128]` 缩放因子（标称峰值 70.3%） |
+| **Triton 融合小算子（RMSNorm 与 4 路 HC）** | `nsys` 单次启动中位耗时 | **0.90–1.25 μs** | `_rmsnorm_1pw`（1.22 μs）、`_hc_mix_mean`（0.90 μs）、`_hc_inject_add`（1.25 μs） |
+| **Stage 1：19.07 GiB PLE 主机卸载** | 常驻显存与异步消费耗时 | **0 GiB 常驻显存**，消费中位 **88.5 μs** | 128 分片 FP8 词表常驻主机内存；CPU 零拷贝 `uint8` 读取加双缓冲复制流（48 token 逐位一致） |
+| **Stage 2：跨层动态 LRU 专家槽池** | 1,024 增至 6,144 槽（真 O(1) 驱逐） | 首次命中率 **53.1% 升至 89.3%** | 权重 H2D 传输量 **24.22 降至 5.53 GB（下降 77.2%）**，覆盖 40 层 × 256 专家（30.01 GiB） |
+| **Stage 3：82 段分段 CUDA Graph（V3）** | 82 图加零拷贝 QSA（`enable_gqa`） | **58.31 降至 10.94 ms/tok** | **91.40 tok/s（较 V3 Eager 提速 5.33 倍）**；省去 320 MiB/tok D2D 拷贝；每层 64 B 回传（352 ns） |
+| **Stage 4：单图原生 MTP 与 CUDA C++ 核** | 无分段 MTP 单图加 82 双位置验证图 | **8.86 ms/tok（112.86 tok/s）** | 热缓存稳态峰值（48 token，接受率 80.8%，前向 48 降至 27）；`MTPGraphRunner` 1.03–1.18 ms，较 Eager 提速 6.58 倍 |
+| **V3.1 多领域、冷热缓存与长上下文验证** | 5 领域 × 4 缓存态、128–1536 阶梯、2049 稀疏 QSA | 跨领域 MTP 中位 **93.05 tok/s** | 冷池 P50 **73.11**（命中 94.1%）、均匀预热 **75.67**、跨领域 **87.53–96.71**（命中 97.3%）、热复现最高 **106.84**；2049 稀疏 QSA 无 NaN；真机合成回滚隔离 **`max_err=0.0`** |
 
-> Full raw measurements, V1→V2→V3 ablations, and `nsys stats` extracts are checked into [`docs/benchmarks/`](docs/benchmarks/):
+> 完整原始实验台账、V1 到 V3.1 消融记录、40 层二分日志及 `nsys stats` 导出均已归档至 [`docs/benchmarks/`](docs/benchmarks/)：
 > - [`docs/benchmarks/FINAL_BENCHMARK_REPORT.md`](docs/benchmarks/FINAL_BENCHMARK_REPORT.md)
 > - [`docs/benchmarks/cuda_vs_triton_fp8_results.json`](docs/benchmarks/cuda_vs_triton_fp8_results.json)
 > - [`docs/benchmarks/qwen4_stage1_to_4_results.json`](docs/benchmarks/qwen4_stage1_to_4_results.json)
 > - [`docs/benchmarks/v3_1_validation_results.json`](docs/benchmarks/v3_1_validation_results.json)
+> - [`docs/benchmarks/v3_1_en_layer_bisect.txt`](docs/benchmarks/v3_1_en_layer_bisect.txt)
 > - [`docs/benchmarks/qwen4_5090_nsys_stats.txt`](docs/benchmarks/qwen4_5090_nsys_stats.txt)
 
 ---
 
-## Visual Benchmarks & Profiling Highlights
+## 可视化实测与 Profiling 亮点
 
-### 1. Multi-Domain Cold / Uniform / Cross-Domain / Warm Cache Throughput
-![Cache Regimes and Cross-Domain Stream](docs/charts/fig2_cache_modes_and_cross_domain.png)
+### 1. 5 领域 4 档缓存态吞吐与跨领域 7 请求连续流
+![5 领域缓存态吞吐与跨领域连续流](docs/charts/fig2_cache_modes_and_cross_domain.png)
 
-### 2. 40-Layer Bisect: Fine-Grained MoE Batch-Invariance Routing Butterfly Effect (Layer 16)
-![40-Layer MoE Routing Bisect](docs/charts/fig3_layer16_moe_routing_bisect.png)
+### 2. 40 层逐层二分定位：细粒度 MoE 批不变性路由翻转（Layer 16）
+![40 层逐层二分与 Layer 16 MoE 路由翻转](docs/charts/fig3_layer16_moe_routing_bisect.png)
 
-### 3. Single-Token Critical-Path Breakdown & Context Length Scaling (128–1536 + 2049 Sparse QSA)
-![Critical-Path Breakdown and Context Scaling](docs/charts/fig4_breakdown_and_context_ladder.png)
+### 3. 热态单 Token 关键路径拆解与 128–1536 上下文阶梯（含 2049 稀疏 QSA 验证）
+![热态关键路径拆解与上下文长度阶梯](docs/charts/fig4_breakdown_and_context_ladder.png)
 
-### 4. RTX 5090 Nsight Systems Nanosecond CUDA Graph Execution Timeline
-![Nsight Systems GPU Timeline](docs/charts/fig5_nsys_gpu_timeline.png)
+### 4. RTX 5090 Nsight Systems 纳秒级 CUDA Graph 执行时间线
+![RTX 5090 Nsight Systems CUDA Graph 时间线](docs/charts/fig5_nsys_gpu_timeline.png)
 
 ---
 
-## Repository Structure
+## 仓库目录结构
 
 ```text
 qwen4-single-gpu-engine/
+├── README.md                           # 简体中文说明（默认）
+├── README_EN.md                        # English documentation
 ├── qwen4_engine/
-│   ├── config.py                       # Typed Qwen4TextConfig parser from config.json
-│   ├── engine.py                       # Unified 40-layer Qwen4SingleGPUEngine (Eager + telemetry)
+│   ├── config.py                       # Qwen4TextConfig 类型化配置解析
+│   ├── engine.py                       # 40 层单卡推理主引擎（Eager 与指标统计）
 │   ├── kernels/
-│   │   ├── csrc/fp8_moe_cuda.cu        # Native CUDA C++ SM120 2-kernel fused FP8 MoE (1,293.8 GB/s cold, L1::evict_first)
-│   │   ├── cuda_fp8_moe.py             # pybind11 JIT loader & Python wrapper for fp8_moe_cuda.cu
-│   │   ├── fp8_moe.py                  # Auto-dispatched FP8 MoE API (CUDA C++ primary + Triton v4 BK=256 fallback)
-│   │   └── fused_ops.py                # Fused Triton 1+w RMSNorm & 4-stream Hyper-Connection mix/inject kernels
+│   │   ├── csrc/fp8_moe_cuda.cu        # 原生 CUDA C++ SM120 双核融合 FP8 MoE（1,293.8 GB/s，L1::evict_first）
+│   │   ├── cuda_fp8_moe.py             # pybind11 JIT 编译加载器与 Python 封装
+│   │   ├── fp8_moe.py                  # 自动分派 FP8 MoE 接口（CUDA C++ 优先，Triton v4 BK=256 回退）
+│   │   └── fused_ops.py                # Triton 融合 1+w RMSNorm 与 4 路 Hyper-Connections 核
 │   ├── offload/
-│   │   ├── ple_prefetch.py             # 19.07 GiB PLE Host Offload + double-buffered async H2D prefetcher
-│   │   └── expert_cache.py             # Cross-layer Dynamic LRU GPU expert slot pool (true O(1) eviction)
+│   │   ├── ple_prefetch.py             # 19.07 GiB PLE 主机卸载与双缓冲异步 H2D 预取器
+│   │   └── expert_cache.py             # 跨层共享动态 LRU 专家槽池（真 O(1) 驱逐与原地冷清空）
 │   ├── layers/
-│   │   ├── primitives.py               # Exact GDN (FLA + PyTorch), QSA (`enable_gqa=True`) + Indexer, 4-stream HC, PLE, MoE
-│   │   └── mtp_head.py                 # Native 1-layer 4-stream HC MTP drafter + GDN/QSA/PLE state rollback
+│   │   ├── primitives.py               # GDN（FLA 与 PyTorch）、QSA（零拷贝 GQA 与哨兵列稀疏 Mask）、HC、PLE、MoE
+│   │   └── mtp_head.py                 # 原生 1 层 4 路 HC MTP 草稿模块与三状态回滚
 │   ├── runtime/
-│   │   └── graph_runner.py             # 82-graph Segmented CUDA Graph runner (1-pos & 2-pos) + Single-Graph MTPGraphRunner
+│   │   └── graph_runner.py             # 82 段分段 CUDA Graph（单位置与双位置）+ 单图 MTPGraphRunner
 │   └── weights/
-│       └── loader.py                   # Zero-peak-copy parallel safetensors loader (skips visual.*)
+│       └── loader.py                   # 并行 safetensors 权重加载器（跳过视觉分支）
 ├── scripts/
-│   ├── bench_pcie_h2d.py               # Day-0 PCIe H2D bandwidth & compute/copy overlap benchmark
-│   ├── inspect_qwen4_ckpt.py           # Zero-load safetensors memory budget inspector
-│   ├── bench_cuda_vs_triton_fp8.py     # Head-to-head PyTorch vs Triton v4 vs Native CUDA C++ (192 MiB cold GDDR7 + HW probe)
-│   ├── tune_fp8_moe.py                 # 128 MB L2 Flush Blackwell SM120 Triton FP8 tile autotuner
-│   ├── profile_fp8_ncu.py              # Minimal L2-cold Nsight Compute driver
-│   ├── verify_alignment.py             # Golden reference dump & layer-by-layer alignment harness
-│   ├── run_qwen4_suite.py              # End-to-end Stage 1–4 benchmark suite
-│   ├── run_v3_1_validation.py          # Resumable V3.1 validation suite (MTP diag, cold/warm cache, 128–1536 ladder, >2048 QSA)
-│   ├── bisect_mtp_layers.py            # Layer-by-layer 1-pos vs 2-pos hidden-state & MoE routing bisect tool
-│   ├── generate_v3_1_charts.py         # Reproducible matplotlib figure generator from raw V3.1 JSON & bisect logs
-│   └── run_nsys_captures.sh            # Nsight Systems profile + stats extraction script
+│   ├── bench_pcie_h2d.py               # PCIe 5.0 H2D 带宽与算传重叠基准
+│   ├── inspect_qwen4_ckpt.py           # 零加载 safetensors 精确显存内存账本脚本
+│   ├── bench_cuda_vs_triton_fp8.py     # PyTorch、Triton v4 与原生 CUDA C++ 对照（192 MiB 真冷 GDDR7 + 带宽探针）
+│   ├── tune_fp8_moe.py                 # 128 MB L2 Flush Blackwell SM120 Triton 网格调优
+│   ├── profile_fp8_ncu.py              # L2 冷态 Nsight Compute 驱动脚本
+│   ├── verify_alignment.py             # 官方模型参考导出与严格逐层精度对齐脚本
+│   ├── run_qwen4_suite.py              # Stage 1–4 端到端基准套件
+│   ├── run_v3_1_validation.py          # V3.1 断点续测套件（回滚、MTP 诊断、冷热缓存、上下文阶梯、2049 QSA、耗时拆解）
+│   ├── bisect_mtp_layers.py            # 40 层单位置与双位置隐藏状态及 MoE 路由二分定位工具
+│   ├── generate_v3_1_charts.py         # 从原始 JSON 与二分日志一键复现全部中文高清图
+│   └── run_nsys_captures.sh            # Nsight Systems 轨迹抓取与统计脚本
 ├── tests/
-│   ├── test_v3_1_correctness.py        # CPU-runnable QSA 2047/2048/2049 mask, verify_alignment, and Graph bounds unit tests
-│   ├── test_kernels_and_offload.py     # FP8 MoE (128 MB L2 flush), PLE bit-exact, LRU DMA unit tests
-│   └── test_full_pipeline_synthetic.py # 4-layer full pipeline + Graph parity + real 2-pos MTP Graph rollback tests
+│   ├── test_v3_1_correctness.py        # 纯 CPU 可跑的 QSA 2047/2048/2049 边界、对齐校验、越界与清池单测
+│   ├── test_kernels_and_offload.py     # FP8 MoE（128 MB L2 Flush）、PLE 逐位一致与 LRU DMA 单测
+│   └── test_full_pipeline_synthetic.py # 4 层全链路合成、Graph 对齐与真实双位置 MTP 回滚零污染测试
 └── docs/
     ├── stage1_blueprint.md
-    ├── charts/                         # Architecture, V3.1 cache/context/breakdown, Layer 16 bisect & nsys figures
+    ├── charts/                         # 架构图、V3.1 缓存/上下文/拆解图、Layer 16 二分图与 nsys 时间线图
     └── benchmarks/
         ├── FINAL_BENCHMARK_REPORT.md
         ├── cuda_vs_triton_fp8_results.json
@@ -99,31 +108,32 @@ qwen4-single-gpu-engine/
 
 ---
 
-## Quick Start & Reproduction
+## 快速开始与复现命令
 
 ```bash
-# 1. Install dependencies (Blackwell SM120 requires CUDA 12.8+, Triton >= 3.7.1, and ninja for CUDA C++ JIT)
+# 1. 安装依赖（Blackwell SM120 需 CUDA 12.8+、Triton >= 3.7.1，原生 CUDA C++ JIT 需 ninja）
 pip install -r requirements.txt
 
-# 2. Head-to-head PyTorch vs Triton v4 vs Native CUDA C++ FP8 MoE benchmark (192 MiB true cold GDDR7)
+# 2. 对比 PyTorch、Triton v4 与原生 CUDA C++ FP8 MoE（192 MiB 真冷 GDDR7 显存）
 python scripts/bench_cuda_vs_triton_fp8.py
 
-# 3. Run CPU correctness unit tests (works with `python` or `pytest`) & GPU full-pipeline synthetic tests
+# 3. 运行 CPU 正确性单测（支持 python 或 pytest）与 GPU 4 层全链路合成回滚回归
 python tests/test_v3_1_correctness.py
 python tests/test_kernels_and_offload.py
 python tests/test_full_pipeline_synthetic.py
 
-# 4. Run full Stage 1–4 reproducible benchmark suite on Qwen4-35B-A3B-FP8
+# 4. 在 Qwen4-35B-A3B-FP8 上跑完整 Stage 1–4 基准套件
 python scripts/run_qwen4_suite.py \
   --model-dir /path/to/Qwen4-35B-A3B-FP8 \
   --out-json docs/benchmarks/qwen4_stage1_to_4_results.json \
   --slots 1024 2048 4096 6144 \
   --gen-tokens 48
 
-# 5. Run resumable V3.1 validation suite (synthetic GPU rollback + MTP diagnosis + cold/warm cache + context ladder + >2048 QSA)
+# 5. 运行 V3.1 断点续测套件（真实 GPU 回滚 + MTP 诊断 + 冷热与跨领域缓存 + 上下文阶梯 + 2049 QSA）
 python scripts/run_v3_1_validation.py \
   --model-dir /path/to/Qwen4-35B-A3B-FP8 \
   --out-json docs/benchmarks/v3_1_validation_results.json \
+  --with-breakdown \
   --resume
 ```
 
@@ -131,4 +141,4 @@ python scripts/run_v3_1_validation.py \
 
 ## License
 
-MIT License. Model weights belong to Alibaba Qwen Team (`Qwen/Qwen4-35B-A3B-FP8`, Apache 2.0).
+MIT License。模型权重归属 Alibaba Qwen Team（`Qwen/Qwen4-35B-A3B-FP8`，Apache 2.0）。
