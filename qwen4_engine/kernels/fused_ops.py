@@ -9,11 +9,27 @@ Eliminates ~600+ tiny PyTorch elementwise/copy kernel launches per decode token 
 from __future__ import annotations
 
 import torch
-import triton
-import triton.language as tl
+
+try:
+    import triton
+    import triton.language as tl
+
+    HAS_TRITON = True
+except ImportError:
+    triton = None
+    HAS_TRITON = False
+
+    class _DummyTL:
+        constexpr = object
+
+    tl = _DummyTL()
 
 
-@triton.jit
+def _triton_jit(fn):
+    return triton.jit(fn) if HAS_TRITON else fn
+
+
+@_triton_jit
 def _rmsnorm_1pw_kernel(
     x_ptr,
     w_ptr,
@@ -75,7 +91,7 @@ def triton_rmsnorm_1pw(
     return out.view(orig_shape)
 
 
-@triton.jit
+@_triton_jit
 def _hc_mix_mean_4stream_kernel(
     mix_logits_ptr,  # [M, 4*H] BF16
     normed_ptr,      # [M, 4*H] BF16
@@ -114,7 +130,7 @@ def triton_hc_mix_mean_4stream(mix_logits: torch.Tensor, normed: torch.Tensor) -
     return out.view(*orig_prefix, H)
 
 
-@triton.jit
+@_triton_jit
 def _hc_inject_add_4stream_kernel(
     hyper_in_ptr,    # [M, 4*H] BF16 (read & write in-place or out-of-place)
     block_out_ptr,   # [M, H] BF16

@@ -152,8 +152,8 @@ def compare_records(
     cos_thresh: float,
     require_exact_tokens: bool,
 ) -> bool:
-    ref_records = ref_payload["records"]
-    anchors = ref_payload["anchor_layers"]
+    ref_records = ref_payload.get("records", [])
+    anchors = ref_payload.get("anchor_layers", [])
 
     total_tokens = 0
     matched_tokens = 0
@@ -163,54 +163,87 @@ def compare_records(
     print(f"Alignment Check | Prompts: {len(ref_records)} | Anchors: {anchors} | Cos Thresh: {cos_thresh}")
     print("=" * 88)
 
+    if not ref_records:
+        print("[FAIL] Reference payload contains 0 records.")
+        print("-" * 88)
+        print("Overall Verdict: FAIL")
+        return False
+
+    if not cand_records or len(cand_records) != len(ref_records):
+        print(f"[FAIL] Record count mismatch: ref={len(ref_records)} vs cand={len(cand_records)}")
+        all_pass = False
+
     for ref, cand in zip(ref_records, cand_records):
         p_idx = ref["prompt_idx"]
-        r_ids = ref["generated_ids"]
-        c_ids = cand["generated_ids"]
+        cand_p_idx = cand.get("prompt_idx")
+        prompt_idx_ok = cand_p_idx is None or cand_p_idx == p_idx
+        if not prompt_idx_ok:
+            all_pass = False
+
+        r_ids = ref.get("generated_ids", [])
+        c_ids = cand.get("generated_ids", [])
         n = min(len(r_ids), len(c_ids))
         first_diff = next((i for i in range(n) if r_ids[i] != c_ids[i]), None)
         exact_prefix = n if first_diff is None else first_diff
         total_tokens += len(r_ids)
         matched_tokens += exact_prefix
 
-        # Check anchor layers in ascending order to pinpoint first diverging layer
+        # Check anchor layers in ascending order to pinpoint first diverging or missing layer
         layer_msgs = []
         first_bad_layer = None
+        ref_anchors = ref.get("anchor_hidden") or {}
+        cand_anchors = cand.get("anchor_hidden") or {}
         for lid in anchors:
-            r_h = ref["anchor_hidden"].get(lid)
-            c_h = cand.get("anchor_hidden", {}).get(lid)
+            r_h = ref_anchors.get(lid)
+            c_h = cand_anchors.get(lid)
             if r_h is None or c_h is None:
+                all_pass = False
+                if first_bad_layer is None:
+                    first_bad_layer = lid
+                layer_msgs.append(f"L{lid}:MISSING[FAIL]")
                 continue
             r_h = r_h.to(torch.float32)
             c_h = c_h.to(torch.float32)
             cos = F.cosine_similarity(r_h.unsqueeze(0), c_h.unsqueeze(0)).item()
             max_err = (r_h - c_h).abs().max().item()
             flag = "OK" if cos >= cos_thresh else "FAIL"
-            if cos < cos_thresh and first_bad_layer is None:
-                first_bad_layer = lid
+            if cos < cos_thresh:
                 all_pass = False
+                if first_bad_layer is None:
+                    first_bad_layer = lid
             layer_msgs.append(f"L{lid}:cos={cos:.6f},max={max_err:.4f}[{flag}]")
 
         # Step-0 top1 check
-        r_top1 = ref["step0_top5_ids"][0]
-        c_top1 = cand["step0_top5_ids"][0]
-        logit_diff = abs(ref["step0_top5_logits"][0] - cand["step0_top5_logits"][0])
+        r_top5_ids = ref.get("step0_top5_ids") or []
+        c_top5_ids = cand.get("step0_top5_ids") or []
+        r_top5_logits = ref.get("step0_top5_logits") or []
+        c_top5_logits = cand.get("step0_top5_logits") or []
+        if r_top5_ids and c_top5_ids and r_top5_logits and c_top5_logits:
+            r_top1 = r_top5_ids[0]
+            c_top1 = c_top5_ids[0]
+            logit_diff = abs(r_top5_logits[0] - c_top5_logits[0])
+            top1_msg = f"ref={r_top1} vs cand={c_top1} (|d_logit|={logit_diff:.4f})"
+        else:
+            all_pass = False
+            top1_msg = "MISSING[FAIL]"
 
-        tok_ok = (first_diff is None) and (len(r_ids) == len(c_ids))
+        tok_ok = (first_diff is None) and (len(r_ids) == len(c_ids)) and (len(r_ids) > 0)
         if require_exact_tokens and not tok_ok:
             all_pass = False
 
-        status = "PASS" if (tok_ok and first_bad_layer is None) else "FAIL"
+        status = "PASS" if (prompt_idx_ok and tok_ok and first_bad_layer is None and top1_msg != "MISSING[FAIL]") else "FAIL"
         print(
             f"[Prompt {p_idx}] {status} | exact_prefix={exact_prefix}/{len(r_ids)} "
-            f"| step0_top1: ref={r_top1} vs cand={c_top1} (|d_logit|={logit_diff:.4f})"
+            f"| step0_top1: {top1_msg}"
         )
+        if not prompt_idx_ok:
+            print(f"    [DIAG] Prompt index mismatch: ref={p_idx} vs cand={cand_p_idx}")
         if layer_msgs:
             print("    Layers: " + "  ".join(layer_msgs))
         if first_diff is not None:
             print(f"    First token divergence at step {first_diff}: ref={r_ids[first_diff]} vs cand={c_ids[first_diff]}")
         if first_bad_layer is not None:
-            print(f"    [DIAG] Hidden state first diverged at Layer {first_bad_layer}!")
+            print(f"    [DIAG] Hidden state first diverged or missing at Layer {first_bad_layer}!")
 
     print("-" * 88)
     pct = 100.0 * matched_tokens / max(1, total_tokens)

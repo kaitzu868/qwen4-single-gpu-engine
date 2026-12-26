@@ -7,7 +7,7 @@ Optimizations for Qwen4-35B-A3B-FP8 on Blackwell SM120 (RTX 5090, 170 SMs, 1792 
 - v4:
   1) Dual-block `BK=256` (2 x 128) unrolled inner loop in BOTH `gate_up` and `down_proj`, issuing wider
      memory-level parallelism & software pipelining (`num_stages=4`, `num_warps=8`) while maintaining
-     512/1024 CTAs (~3/6 full waves across 170 SMs) -> breaks 1,000+ GB/s cold GDDR7 HBM!
+     512/1024 CTAs (~3/6 full waves across 170 SMs) -> breaks 1,000+ GB/s cold GDDR7 VRAM!
   2) Multi-token batched decode kernel (`fused_fp8_moe_decode_mtok`) for Stage 4 2-pos MTP verification,
      fusing all M*top_k expert invocations into a single launch grid (halving kernel launches per layer).
 - Zero Python dynamic control flow, static buffer support -> 100% CUDA Graph safe for Stage 3 & Stage 4!
@@ -16,8 +16,24 @@ Optimizations for Qwen4-35B-A3B-FP8 on Blackwell SM120 (RTX 5090, 170 SMs, 1792 
 from __future__ import annotations
 
 import torch
-import triton
-import triton.language as tl
+
+try:
+    import triton
+    import triton.language as tl
+
+    HAS_TRITON = True
+except ImportError:
+    triton = None
+    HAS_TRITON = False
+
+    class _DummyTL:
+        constexpr = object
+
+    tl = _DummyTL()
+
+
+def _triton_jit(fn):
+    return triton.jit(fn) if HAS_TRITON else fn
 
 
 def fp8_block_dequant_ref(
@@ -40,7 +56,7 @@ def fp8_block_dequant_ref(
     return w
 
 
-@triton.jit
+@_triton_jit
 def _fp8_fused_gate_up_swiglu_kernel(
     x_ptr,             # [M, K=2048] BF16 (M=1 for 1-tok, M=2 for 2-pos MTP)
     w_pool_ptr,        # [num_slots, 2*I=1024, K=2048] float8_e4m3fn
@@ -122,7 +138,7 @@ def _fp8_fused_gate_up_swiglu_kernel(
     tl.store(inter_ptr + pid_te * I + offs_n, res, mask=mask_n)
 
 
-@triton.jit
+@_triton_jit
 def _fp8_down_expert_parallel_kernel(
     inter_ptr,         # [M * top_k, K=512] BF16
     w_pool_ptr,        # [num_slots, N=2048, K=512] float8_e4m3fn
@@ -183,7 +199,7 @@ def _fp8_down_expert_parallel_kernel(
     tl.store(partial_ptr + pid_te * N + offs_n, acc * rw, mask=mask_n)
 
 
-@triton.jit
+@_triton_jit
 def _reduce_experts_f32_to_bf16_kernel(
     partial_ptr,       # [M, top_k, N] float32
     out_ptr,           # [M, N] BF16
@@ -231,7 +247,7 @@ def _get_ws(device: torch.device, top_k: int, inter_size: int, hidden_size: int,
     return ws
 
 
-# Blackwell SM120 tuned v4 config (verified >1,024 GB/s cold GDDR7 HBM with 128 MB L2 flush!)
+# Blackwell SM120 tuned v4 config (verified >1,024 GB/s cold GDDR7 VRAM with 128 MB L2 flush!)
 DEFAULT_GU_CFG = {"BLOCK_N": 8, "BLOCK_K": 256, "num_warps": 8, "num_stages": 4}
 DEFAULT_DN_CFG = {"BLOCK_N": 16, "BLOCK_K": 256, "num_warps": 8, "num_stages": 3}
 

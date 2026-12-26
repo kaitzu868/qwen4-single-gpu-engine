@@ -4,7 +4,7 @@
 > **硬件与软件栈**：NVIDIA GeForce RTX 5090 (31.36 GiB VRAM, Blackwell SM 12.0, 170 SMs, 1,792 GB/s 标称 GDDR7 / **1,579.5 GB/s** 256 MB 实测纯流式读天花板, **PCIe 5.0 x16**)，容器配额 90 GiB RAM / 25 vCPU，Ubuntu 22.04，Python 3.12.3，CUDA 12.8，`torch 2.8.0+cu128`，`triton 3.9.0`，`fla 0.6.1`，`transformers 5.27.0`，`Nsight Systems 2025.1.1`。  
 > **测试模型**：官方 `Qwen/Qwen4-35B-A3B-FP8`（56.07 GiB / 33 safetensors 分片，40 层 = 30 层 Gated DeltaNet + 10 层 QSA 稀疏注意力 + 4 路 Hyper-Connections + 256 路由 FP8 专家 top-8 + 19.07 GiB PLE 128 分片 FP8 表 + 原生 1 层 MTP）。  
 > **原始数据台账**：
-> - `docs/benchmarks/cuda_vs_triton_fp8_results.json`（PyTorch vs Triton v4 vs 原生 CUDA C++ 192 MiB 亚微秒真冷 HBM 对比）
+> - `docs/benchmarks/cuda_vs_triton_fp8_results.json`（PyTorch vs Triton v4 vs 原生 CUDA C++ 192 MiB 亚微秒真冷 GDDR7 显存对比）
 > - `docs/benchmarks/qwen4_stage1_to_4_results.json`（完整 48-token Stage 1–4 V3 实测）
 > - `docs/benchmarks/fp8_moe_v3_tune.json`（Triton SM120 网格调优台账）
 > - `docs/benchmarks/qwen4_nsys_run.json` & `docs/benchmarks/qwen4_5090_nsys_stats.txt`（Nsight Systems Kernel + Memcpy + NVTX 统计）
@@ -35,7 +35,7 @@
 
 ## 2. Blackwell SM120 FP8 `[128, 128]` MoE 算子全栈演进（PyTorch → Triton v4 → 原生 CUDA C++）
 
-测试配置：单层 8 个激活 FP8 专家（25.17 MB 权重 + scales）。为彻底消除 RTX 5090 **96 MB L2 驻留** 及单次 `cudaEvent` `2.048 μs` 量化误差，采用 **128 MB L2 Flush + 8 组互不重叠专家（192 MiB > 96 MB L2）** 测亚微秒级真实冷 HBM 性能：
+测试配置：单层 8 个激活 FP8 专家（25.17 MB 权重 + scales）。为彻底消除 RTX 5090 **96 MB L2 驻留** 及单次 `cudaEvent` `2.048 μs` 量化误差，采用 **128 MB L2 Flush + 8 组互不重叠专家（192 MiB > 96 MB L2）** 测亚微秒级真实冷 GDDR7 显存性能：
 
 | 实现版本 | 精度（cos / 相对 Triton 最大误差） | 192 MiB 真冷延迟 (μs) | 真冷有效带宽 | 占标称峰值 / 实测天花板 | 2-Tok 冷延迟 (μs) | 加速比 |
 |---|---|---:|---:|---:|---:|---:|
@@ -86,4 +86,4 @@
 ## 4. 诚实边界说明（面试必答）
 
 1. **BF16 近乎平票分叉**：V2/V3 分段 Graph 输出与官方 `transformers` 基线前 29 个 token 完全一致，Eager 路径在 Token 1 出现 `" specific"` vs `" problem"` 近乎平票；合成全链路回归测试已验证 Stage 3 Graph vs Eager 100% Token-Exact、Stage 4 GDN/QSA/PLE 回滚 `max_err = 0.0` Bit-Exact。
-2. **容器 PMU 权限与后续方向**：云容器未放开 `ncu` 硬件性能计数器（`ERR_NVGPUCTRPERM`），算子以 **256 MB 硬件流式探针 + 192 MiB 亚微秒真冷 HBM + `nsys` 全链路时间线** 交叉验证；多并发连续组批（`B=1..16`）、C++ 零同步气泡协调器与 `>2048` 稀疏 QSA 入图作为下一步演进方向。
+2. **容器 PMU 权限与后续方向**：云容器未放开 `ncu` 硬件性能计数器（`ERR_NVGPUCTRPERM`），算子以 **256 MB 硬件流式探针 + 192 MiB 亚微秒真冷 GDDR7 + `nsys` 全链路时间线** 交叉验证；多并发连续组批（`B=1..16`）、C++ 零同步气泡协调器与 `>2048` 稀疏 QSA 入图作为下一步演进方向。

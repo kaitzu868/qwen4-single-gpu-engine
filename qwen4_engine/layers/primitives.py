@@ -450,6 +450,21 @@ class Qwen4QSAIndexer(nn.Module):
         return torch.cat([idx, tail_idx.expand(B, -1, -1)], dim=-1)
 
 
+def build_sparse_qsa_mask(topk_idx: torch.Tensor, kv_len: int, dtype: torch.dtype) -> torch.Tensor:
+    """Builds a [B, 1, S, kv_len] additive attention mask from sparse KV indices without index-0 collision.
+
+    Invalid indices (< 0) are routed to a dedicated sentinel column at `kv_len` and sliced off so they
+    can never race with or overwrite valid KV index 0 during scatter_.
+    """
+    B, S, _ = topk_idx.shape
+    mask_ext = torch.full((B, 1, S, kv_len + 1), float("-inf"), dtype=dtype, device=topk_idx.device)
+    valid = (topk_idx >= 0) & (topk_idx < kv_len)
+    sentinel_idx = torch.where(valid, topk_idx, kv_len).unsqueeze(1)
+    src = torch.where(valid.unsqueeze(1), 0.0, float("-inf")).to(dtype)
+    mask_ext.scatter_(-1, sentinel_idx, src)
+    return mask_ext[:, :, :, :kv_len].contiguous()
+
+
 class Qwen4SparseAttention(nn.Module):
     def __init__(self, cfg: Qwen4TextConfig, layer_idx: int):
         super().__init__()
@@ -508,10 +523,7 @@ class Qwen4SparseAttention(nn.Module):
                 cmask = torch.where(k_pos <= q_pos, 0.0, float("-inf")).to(q.dtype)
                 out = F.scaled_dot_product_attention(q, k_all, v_all, attn_mask=cmask, scale=self.scaling, enable_gqa=True)
         else:
-            mask = torch.full((B, 1, S, kv_len), float("-inf"), dtype=q.dtype, device=q.device)
-            valid = topk_idx >= 0
-            safe_idx = topk_idx.clamp_min(0).unsqueeze(1)
-            mask.scatter_(-1, safe_idx, torch.where(valid.unsqueeze(1), 0.0, float("-inf")).to(q.dtype))
+            mask = build_sparse_qsa_mask(topk_idx, kv_len, q.dtype)
             out = F.scaled_dot_product_attention(q, k_all, v_all, attn_mask=mask, scale=self.scaling, enable_gqa=True)
 
         out = out.transpose(1, 2).reshape(B, S, -1).contiguous()

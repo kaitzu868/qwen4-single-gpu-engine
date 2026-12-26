@@ -2,7 +2,7 @@
 """Blackwell SM120 Cold-HBM Autotuner & Micro-Benchmark for Custom Triton FP8 [128,128] MoE Kernels.
 
 Uses a 128 MB L2 cache flush (> RTX 5090 96 MB L2) before EVERY timed replay to measure honest
-cold GDDR7 HBM throughput, and verifies numerical cosine similarity >= 0.9999 vs PyTorch BF16 ref.
+cold GDDR7 VRAM throughput, and verifies numerical cosine similarity >= 0.9999 vs PyTorch BF16 ref.
 """
 
 from __future__ import annotations

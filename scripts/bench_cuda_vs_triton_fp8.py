@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Head-to-Head Benchmark: PyTorch BF16 vs Triton v4 vs Native CUDA C++ FP8 [128,128] MoE Decode Kernel.
 
-Measures true cold GDDR7 HBM throughput on RTX 5090 using 128 MB L2 cache flush (> 96 MB L2)
+Measures true cold GDDR7 VRAM throughput on RTX 5090 using 128 MB L2 cache flush (> 96 MB L2)
 before EVERY CUDA Graph replay, sweeps all CUDA C++ (WARPS_PER_CTA, ROWS_PER_WARP) variants,
 and verifies exact cosine similarity >= 0.99998 vs PyTorch BF16 reference.
 """

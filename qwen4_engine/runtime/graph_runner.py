@@ -8,7 +8,7 @@ V2 Optimizations:
 - True GPU-overlapped PLE prefetch in decode (kicked right after `seg_a_graphs[0].replay()` before sync).
 - Pre-allocated Pinned staging buffers for 1-pos & 2-pos miss slot updates (zero CPU tensor allocations).
 - `MTPGraphRunner`: captures native 1-layer Qwen4 MTP drafter (all 256 FP8 experts GPU-resident) into single
-  unsegmented 1-tok (reject) & 2-tok (accept) CUDA Graphs (<0.5 ms vs ~7 ms Eager!).
+  unsegmented 1-tok (reject) & 2-tok (accept) CUDA Graphs (1.09-1.18 ms vs ~7 ms Eager!).
 """
 
 from __future__ import annotations
@@ -124,6 +124,7 @@ class SegmentedCUDAGraphRunner:
         self.gpu_readback2 = torch.empty((4, self.K), dtype=torch.int32, device=self.device)
         self.host_readback2 = torch.empty((4, self.K), dtype=torch.int32, pin_memory=True)
         self.host_slot2_push = torch.empty((2, self.K), dtype=torch.int32, pin_memory=True)
+        self.static_logits2 = torch.zeros((2, self.cfg.vocab_size), dtype=torch.bfloat16, device=self.device)
         self.static_next2_toks = torch.zeros((2,), dtype=torch.long, device=self.device)
         self.moe_ws2 = FP8MoEWorkspace(self.K, self.cfg.moe_intermediate_size, self.H, device=str(self.device), max_tokens=2)
 
@@ -353,7 +354,10 @@ class SegmentedCUDAGraphRunner:
 
     @torch.inference_mode()
     def sync_from_prefill_state(self, state: EngineStepState):
-        assert state.seq_len < self.max_seq_len, f"seq_len {state.seq_len} >= max_seq_len {self.max_seq_len}"
+        if not (0 <= state.seq_len < self.max_seq_len):
+            raise ValueError(
+                f"sync_from_prefill_state seq_len={state.seq_len} out of bounds for max_seq_len={self.max_seq_len}"
+            )
         for i, buf in self.gdn_conv.items():
             buf.copy_(state.gdn_conv[i])
         for i, buf in self.gdn_rec.items():
@@ -371,6 +375,11 @@ class SegmentedCUDAGraphRunner:
     def decode_step(self, token_id: int, pos: int, ple_ctx_cpu: torch.Tensor) -> tuple[int, torch.Tensor]:
         """Executes ONE full 40-layer decode step via Segmented CUDA Graphs + 64B hit/miss check."""
         assert self._captured, "Call capture() before decode_step()"
+        if not (0 <= pos < self.max_seq_len):
+            raise ValueError(
+                f"decode_step pos={pos} out of bounds for CUDA Graph max_seq_len={self.max_seq_len}; "
+                "fall back to eager engine or increase max_seq_len"
+            )
         torch.cuda.nvtx.range_push("Graph_decode_step")
         tok_cpu = torch.tensor([[token_id]], dtype=torch.long)
 
@@ -588,6 +597,7 @@ class SegmentedCUDAGraphRunner:
                 self._seg2_b_body(i)
             mixed_f = self.engine.hyper_connection_mixer(self.static_h2)
             logits2 = self.engine.lm_head(mixed_f)[0]
+            self.static_logits2.copy_(logits2)
             self.static_next2_toks.copy_(logits2.argmax(dim=-1))
         torch.cuda.current_stream(self.device).wait_stream(s)
         torch.cuda.synchronize()
@@ -612,6 +622,7 @@ class SegmentedCUDAGraphRunner:
         with torch.cuda.graph(self.head2_graph):
             mixed_f = self.engine.hyper_connection_mixer(self.static_h2)
             logits2 = self.engine.lm_head(mixed_f)[0]
+            self.static_logits2.copy_(logits2)
             self.static_next2_toks.copy_(logits2.argmax(dim=-1))
 
         torch.cuda.synchronize()
@@ -634,6 +645,11 @@ class SegmentedCUDAGraphRunner:
         Returns (v0, v1, static_h2 [1,2,8192] view, new_ple_ctx_after_2tok).
         """
         assert self._captured2, "Call capture_2pos() first"
+        if not (0 <= pos0 and pos0 + 1 < self.max_seq_len):
+            raise ValueError(
+                f"verify_2pos_step pos0={pos0} (needs pos0+1={pos0 + 1}) out of bounds for CUDA Graph "
+                f"max_seq_len={self.max_seq_len}; fall back to 1-pos decode or eager engine"
+            )
         torch.cuda.nvtx.range_push("Graph_2pos_MTP_verify")
         tok2_cpu = torch.tensor([[tok0, tok1]], dtype=torch.long)
 
@@ -830,13 +846,21 @@ class MTPGraphRunner:
     @torch.inference_mode()
     def sync_from_prefill_state(self, m_state: EngineStepState):
         sl = m_state.seq_len
-        assert sl < self.max_seq_len
+        if not (0 <= sl < self.max_seq_len):
+            raise ValueError(
+                f"MTPGraphRunner.sync_from_prefill_state seq_len={sl} out of bounds for max_seq_len={self.max_seq_len}"
+            )
         self.kv_k[:, :, :sl, :].copy_(m_state.qsa_k[0])
         self.kv_v[:, :, :sl, :].copy_(m_state.qsa_v[0])
         self.seq_len = sl
 
     @torch.inference_mode()
     def draft_1tok(self, h4_1: torch.Tensor, tok_id: int) -> int:
+        assert self._captured, "Call capture() before draft_1tok()"
+        if not (0 <= self.seq_len < self.max_seq_len):
+            raise ValueError(
+                f"MTPGraphRunner.draft_1tok seq_len={self.seq_len} out of bounds for max_seq_len={self.max_seq_len}"
+            )
         torch.cuda.nvtx.range_push("MTP_graph_draft_1tok")
         self.static_h1.copy_(h4_1)
         self.static_tok1.fill_(tok_id)
@@ -849,6 +873,12 @@ class MTPGraphRunner:
 
     @torch.inference_mode()
     def draft_2tok(self, h4_2: torch.Tensor, tok0: int, tok1: int) -> int:
+        assert self._captured, "Call capture() before draft_2tok()"
+        if not (0 <= self.seq_len and self.seq_len + 1 < self.max_seq_len):
+            raise ValueError(
+                f"MTPGraphRunner.draft_2tok seq_len={self.seq_len} (needs +1={self.seq_len + 1}) "
+                f"out of bounds for max_seq_len={self.max_seq_len}"
+            )
         torch.cuda.nvtx.range_push("MTP_graph_draft_2tok")
         self.static_h2.copy_(h4_2)
         self.static_tok2[0, 0] = tok0
