@@ -55,6 +55,7 @@ qwen4-single-gpu-engine/
 │   ├── profile_fp8_ncu.py              # Minimal L2-cold Nsight Compute driver
 │   ├── verify_alignment.py             # Golden reference dump & layer-by-layer alignment harness
 │   ├── run_qwen4_suite.py              # End-to-end Stage 1–4 benchmark suite
+│   ├── run_v3_1_validation.py          # Resumable V3.1 validation suite (MTP diag, cold/warm cache, 128–1536 ladder, >2048 QSA)
 │   └── run_nsys_captures.sh            # Nsight Systems profile + stats extraction script
 ├── tests/
 │   ├── test_v3_1_correctness.py        # CPU-runnable QSA 2047/2048/2049 mask, verify_alignment, and Graph bounds unit tests
@@ -93,6 +94,12 @@ python scripts/run_qwen4_suite.py \
   --out-json docs/benchmarks/qwen4_stage1_to_4_results.json \
   --slots 1024 2048 4096 6144 \
   --gen-tokens 48
+
+# 5. Run resumable V3.1 validation suite (synthetic GPU rollback + MTP diagnosis + cold/warm cache + context ladder + >2048 QSA)
+python scripts/run_v3_1_validation.py \
+  --model-dir /path/to/Qwen4-35B-A3B-FP8 \
+  --out-json docs/benchmarks/v3_1_validation_results.json \
+  --resume
 ```
 
 ---

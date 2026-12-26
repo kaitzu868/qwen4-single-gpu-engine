@@ -22,7 +22,9 @@ from qwen4_engine.layers.primitives import (
     Qwen4SparseAttention,
     build_sparse_qsa_mask,
 )
+from qwen4_engine.offload.expert_cache import DynamicLRUExpertPool
 from qwen4_engine.runtime.graph_runner import MTPGraphRunner, SegmentedCUDAGraphRunner
+import run_v3_1_validation
 import verify_alignment
 
 
@@ -252,6 +254,56 @@ def test_graph_runner_sequence_bounds_checks():
     _assert_raises_value_error(dummy_mtp.sync_from_prefill_state, bad_state)
 
 
+def test_lru_clear_cache_and_validation_script_helpers():
+    """Verify DynamicLRUExpertPool.clear_cache() in-place reset and run_v3_1_validation helpers on CPU."""
+    import tempfile
+    from collections import OrderedDict
+
+    # 1. Test clear_cache() preserves tensor identity while resetting LRU state & gpu_slot_table
+    dummy_pool = DynamicLRUExpertPool.__new__(DynamicLRUExpertPool)
+    dummy_pool.num_slots = 4
+    dummy_pool._lru = OrderedDict({(0, 1): 0, (1, 2): 1})
+    dummy_pool._free_slots = [3, 2]
+    dummy_pool.gpu_slot_table = torch.tensor([[0, -1, -1], [-1, -1, 1]], dtype=torch.int32)
+    orig_data_ptr = dummy_pool.gpu_slot_table.data_ptr()
+    dummy_pool.hits = 10
+    dummy_pool.misses = 2
+    dummy_pool.evictions = 1
+    dummy_pool.h2d_bytes = 12345
+    dummy_pool.refill_batches = 2
+
+    dummy_pool.clear_cache(reset_telemetry=True)
+    assert dummy_pool.gpu_slot_table.data_ptr() == orig_data_ptr
+    assert len(dummy_pool._lru) == 0
+    assert dummy_pool._free_slots == [3, 2, 1, 0]
+    assert (dummy_pool.gpu_slot_table == -1).all()
+    assert dummy_pool.hits == 0 and dummy_pool.misses == 0 and dummy_pool.h2d_bytes == 0
+
+    # 2. Test validation script CLI parsing, exact-length prompt builder, and atomic JSON checkpointing
+    args = run_v3_1_validation.parse_args(["--model-dir", "/tmp/model", "--resume", "--with-breakdown"])
+    assert args.resume is True and args.with_breakdown is True and args.slots == 6144
+
+    class _DummyTokenizer:
+        def __call__(self, text, add_special_tokens=True):
+            toks = [abs(hash(w)) % 10000 + 10 for w in text.split()]
+            if add_special_tokens:
+                toks = [1] + toks
+            return {"input_ids": toks}
+
+    for target_len in (128, 512, 1024, 1536, 2049):
+        ids = run_v3_1_validation.build_exact_length_prompt_ids(_DummyTokenizer(), target_len)
+        assert len(ids) == target_len
+
+    summary = run_v3_1_validation.summarize_values([10.0, 20.0, 30.0])
+    assert summary == {"mean": 20.0, "p50": 20.0, "min": 10.0, "max": 30.0}
+
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "ckpt.json"
+        run_v3_1_validation.atomic_write_json(p, {"metadata": {"k": 1}, "stages": {"synthetic": {"all_passed": True}}})
+        loaded = run_v3_1_validation.load_checkpoint(p)
+        assert loaded["stages"]["synthetic"]["all_passed"] is True
+
+
 def main():
     tests = [
         test_qsa_sparse_mask_no_index0_collision,
@@ -259,6 +311,7 @@ def main():
         test_qsa_sparse_attention_forward_no_nan_over_budget,
         test_verify_alignment_rejects_false_passes,
         test_graph_runner_sequence_bounds_checks,
+        test_lru_clear_cache_and_validation_script_helpers,
     ]
     for fn in tests:
         fn()

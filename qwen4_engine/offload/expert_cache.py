@@ -103,6 +103,14 @@ class DynamicLRUExpertPool:
         self.h2d_bytes = 0
         self.refill_batches = 0
 
+    def clear_cache(self, reset_telemetry: bool = True):
+        """Resets pool in-place to a true cold state (0 resident experts, fixed GPU tensor addresses preserved)."""
+        self._lru.clear()
+        self._free_slots = list(range(self.num_slots - 1, -1, -1))
+        self.gpu_slot_table.fill_(-1)
+        if reset_telemetry:
+            self.reset_stats()
+
     def stats(self) -> dict:
         total = self.hits + self.misses
         return {
