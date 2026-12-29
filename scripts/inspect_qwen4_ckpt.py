@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Day-0 Qwen4 Checkpoint Inspector (Zero Weight Loading):
+"""Qwen4 Checkpoint Inspector (Zero Weight Loading):
 Reads `config.json` and `safetensors` headers (without loading tensors into RAM/VRAM)
 to classify every parameter into:
   - backbone        (常驻 GPU: embed/lm_head/GDN/QSA/shared_expert/norms/router)

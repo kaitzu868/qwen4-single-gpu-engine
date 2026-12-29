@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Day-0 Cloud GPU Rental Health Check:
+"""PCIe H2D Bandwidth & Compute/Copy DMA Overlap Benchmark:
 1. Benchmarks Pageable vs Pinned Host-to-Device (H2D) PCIe bandwidth across
    PLE-sized chunks (16 KB - 256 KB) and MoE-expert-sized chunks (1 MB - 32 MB).
 2. Verifies true asynchronous DMA overlap between a compute stream (BF16 GEMM)

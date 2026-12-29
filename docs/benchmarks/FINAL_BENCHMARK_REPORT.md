@@ -1,7 +1,7 @@
 # Qwen4-35B-A3B-FP8 单卡 RTX 5090 推理引擎 · 完整真机实测报告（V3 / V3.1）
 
 > **测试日期**：2026-12-10 至 2026-12-26  
-> **硬件与软件栈**：NVIDIA GeForce RTX 5090 (31.36 GiB VRAM, Blackwell SM 12.0, 170 SMs, 1,792 GB/s 标称 GDDR7 / **1,579.5 GB/s** 256 MB 实测纯流式读天花板, **PCIe 5.0 x16**)，容器配额 90 GiB RAM / 25 vCPU，Ubuntu 22.04，Python 3.12.3，CUDA 12.8，`torch 2.8.0+cu128`，`triton 3.9.0`，`fla 0.6.1`，`transformers 5.27.0`，`Nsight Systems 2025.1.1`。  
+> **硬件与软件栈**：NVIDIA GeForce RTX 5090 (31.36 GiB VRAM, Blackwell SM 12.0, 170 SMs, 1,792 GB/s 标称 GDDR7 / **1,579.5 GB/s** 256 MB 实测流式读取上限, **PCIe 5.0 x16**)，容器配额 90 GiB RAM / 25 vCPU，Ubuntu 22.04，Python 3.12.3，CUDA 12.8，`torch 2.8.0+cu128`，`triton 3.9.0`，`fla 0.6.1`，`transformers 5.27.0`，`Nsight Systems 2025.1.1`。  
 > **测试模型**：官方 `Qwen/Qwen4-35B-A3B-FP8`（56.07 GiB / 33 safetensors 分片，40 层 = 30 层 Gated DeltaNet + 10 层 QSA 稀疏注意力 + 4 路 Hyper-Connections + 256 路由 FP8 专家 top-8 + 19.07 GiB PLE 128 分片 FP8 表 + 原生 1 层 MTP）。  
 > **原始数据台账**：
 > - `docs/benchmarks/cuda_vs_triton_fp8_results.json`（PyTorch vs Triton v4 vs 原生 CUDA C++ 192 MiB 亚微秒真冷 GDDR7 显存对比）
@@ -13,14 +13,14 @@
 
 ---
 
-## 1. Day-0 硬件体检与精确显存/内存账
+## 1. 硬件基线与显存/内存占用分析
 
-### 1.1 PCIe 5.0 x16 H2D 与 GDDR7 物理带宽天花板
+### 1.1 PCIe 5.0 x16 H2D 与 GDDR7 流式读取带宽上限
 
 | 硬件子系统 | 测量项 | 实测结果 | 工具 |
 |---|---|---:|---|
 | **PCIe 5.0 x16** | Pinned H2D 峰值（32 MB）/ Compute+Copy DMA 重叠 | **56.06 GB/s** / **96.9%** | `scripts/bench_pcie_h2d.py` |
-| **GDDR7 读天花板** | 25.17 MB 单次流式读 / 256 MB 持续流式读 (`ld.global.cs.v4.u32`) | **1,229.1 GB/s (20.48 μs)** / **1,579.5 GB/s** | `probe_gddr7_read_bw` (`fp8_moe_cuda.cu`) |
+| **GDDR7 流式读上限** | 25.17 MB 单次流式读 / 256 MB 持续流式读 (`ld.global.cs.v4.u32`) | **1,229.1 GB/s (20.48 μs)** / **1,579.5 GB/s** | `probe_gddr7_read_bw` (`fp8_moe_cuda.cu`) |
 
 ### 1.2 `Qwen/Qwen4-35B-A3B-FP8` 精确内存账（`scripts/inspect_qwen4_ckpt.py`）
 
@@ -37,9 +37,9 @@
 
 ## 2. Blackwell SM120 FP8 `[128, 128]` MoE 算子全栈演进（PyTorch → Triton v4 → 原生 CUDA C++）
 
-测试配置：单层 8 个激活 FP8 专家（25.17 MB 权重 + scales）。为彻底消除 RTX 5090 **96 MB L2 驻留** 及单次 `cudaEvent` `2.048 μs` 量化误差，采用 **128 MB L2 Flush + 8 组互不重叠专家（192 MiB > 96 MB L2）** 测亚微秒级真实冷 GDDR7 显存性能：
+测试配置：单层 8 个激活 FP8 专家（25.17 MB 权重 + scales）。为消除 RTX 5090 **96 MB L2 驻留** 及单次 `cudaEvent` `2.048 μs` 量化误差，采用 **128 MB L2 Flush + 8 组互不重叠专家（192 MiB > 96 MB L2）** 测亚微秒级真实冷 GDDR7 显存性能：
 
-| 实现版本 | 精度（cos / 相对 Triton 最大误差） | 192 MiB 真冷延迟 (μs) | 真冷有效带宽 | 占标称峰值 / 实测天花板 | 2-Tok 冷延迟 (μs) | 加速比 |
+| 实现版本 | 精度（cos / 相对 Triton 最大误差） | 192 MiB 真冷延迟 (μs) | 真冷有效带宽 | 占标称峰值 / 实测上限 | 2-Tok 冷延迟 (μs) | 加速比 |
 |---|---|---:|---:|---:|---:|---:|
 | PyTorch BF16 反量化 + `F.linear` | 1.000000 (ref) | 1,541.63 | — | — | — | 1.00× |
 | Triton FP8 v0（分离 SwiGLU + 串行 Down） | 0.999977 | 94.90 | 265.2 GB/s | 14.8% / 16.8% | — | 16.24× |
@@ -59,7 +59,7 @@
 
 ### 3.1 Stage 1：19.07 GiB PLE Host Offload 与异步预取 A/B
 - **零显存占用 & 100% Bit-Exact**：19.07 GiB FP8 N-gram 表常驻 Host RAM，48-token 同步 vs 异步 **100% Bit-Exact**；`nsys NVTX` 实测 `:PLE_sync_lookup` 平均 `1.683 ms` → `:PLE_async_consume` 中位 **`88.5 μs`**；
-- **反面消融记录**：尝试过 Python `ThreadPoolExecutor` 后台 gather 加速 `S=2048` 长 Prefill，实测引发 PyTorch OpenMP 与主线程 GIL/CUDA 上下文锁竞争反而变慢，已果断回退为无线程争用的内联异步预取。
+- **反面消融记录**：尝试过 Python `ThreadPoolExecutor` 后台 gather 加速 `S=2048` 长 Prefill，实测引发 PyTorch OpenMP 与主线程 GIL/CUDA 上下文锁竞争反而变慢，已回退为无线程争用的内联异步预取。
 
 ### 3.2 Stage 2：跨层动态 LRU 专家槽池扫描（真 O(1) 驱逐，40 层共享 256 专家）
 
@@ -87,7 +87,7 @@
 
 ---
 
-## 4. 诚实边界说明（面试必答）
+## 4. 已知边界与局限性
 
 1. **BF16 近乎平票分叉**：V2/V3 分段 Graph 输出与官方 `transformers` 基线前 29 个 token 完全一致，Eager 路径在 Token 1 出现 `" specific"` vs `" problem"` 近乎平票；合成全链路回归测试已验证 Stage 3 Graph vs Eager 100% Token-Exact、Stage 4 GDN/QSA/PLE 回滚 `max_err = 0.0` Bit-Exact。
 2. **容器 PMU 权限与后续方向**：云容器未放开 `ncu` 硬件性能计数器（`ERR_NVGPUCTRPERM`），算子以 **256 MB 硬件流式探针 + 192 MiB 亚微秒真冷 GDDR7 + `nsys` 全链路时间线** 交叉验证；多并发连续组批（`B=1..16`）、主干低比特量化、C++ 调度协调器与 `>2048` 稀疏 QSA 入图作为下一步演进方向。

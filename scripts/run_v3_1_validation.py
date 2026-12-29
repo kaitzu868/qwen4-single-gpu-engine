@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """V3.1 Resumable Turnkey Validation & Benchmark Suite for Qwen4-35B-A3B-FP8 (Single RTX 5090).
 
-Designed to complete all P0 correctness & real-world performance validation in a single
+Runs correctness and multi-regime performance validation in a single
 RTX 5090 session with atomic per-stage JSON checkpointing (`--resume`).
 
 Stages (executed in priority order):
