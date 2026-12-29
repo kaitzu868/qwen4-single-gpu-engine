@@ -6,7 +6,7 @@ Used to diagnose first-step numerical divergence between `SegmentedCUDAGraphRunn
 
 Usage:
     python scripts/bisect_mtp_layers.py \
-      --model-dir /root/autodl-tmp/Qwen4-35B-A3B-FP8 \
+      --model-dir /path/to/Qwen4-35B-A3B-FP8 \
       --prompt-key en
 """
 

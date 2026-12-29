@@ -6,7 +6,7 @@
 
 A from-scratch heterogeneous single-GPU inference engine for **Qwen4-35B-A3B-FP8** (55.19 GiB text footprint, 40-layer hybrid Gated DeltaNet and Qwen Sparse Attention architecture). It runs on a single **RTX 5090 32 GB** via tiered host offloading, a native CUDA C++ FP8 MoE kernel, 82-segment CUDA Graphs, and Single-Graph native MTP speculative decoding.
 
-![Qwen4-35B-A3B Single-GPU Heterogeneous Architecture](docs/charts/fig1_system_architecture.png)
+![Qwen4-35B-A3B Single-GPU Heterogeneous Architecture](docs/charts/fig1_system_architecture_en.png)
 
 ---
 
@@ -41,7 +41,8 @@ Environment: RTX 5090 32 GB (Blackwell SM120, PCIe 5.0 x16), CUDA 12.8, PyTorch 
 # 1. Install dependencies (Blackwell SM120 requires CUDA 12.8+, Triton >= 3.7.1, and ninja for CUDA C++ JIT)
 pip install -r requirements.txt
 
-# 2. Run CPU correctness unit tests & GPU full-pipeline synthetic rollback regression
+# 2. Run zero-GPU artifact verification, CPU unit tests, and GPU synthetic rollback regression
+python scripts/check_results.py
 python tests/test_v3_1_correctness.py
 python tests/test_full_pipeline_synthetic.py
 
@@ -57,8 +58,8 @@ python scripts/run_v3_1_validation.py \
 
 ## Documentation & Traceable Artifacts
 
-- **Full Benchmark & Profiling Report (with cache curves, Layer 16 bisect plot, critical-path breakdown, and `nsys` timeline)**: [`docs/benchmarks/FINAL_BENCHMARK_REPORT.md`](docs/benchmarks/FINAL_BENCHMARK_REPORT.md)
-- **Architecture Blueprint**: [`docs/stage1_blueprint.md`](docs/stage1_blueprint.md)
+- **Full Benchmark & Profiling Report (Chinese, with cache curves, Layer 16 bisect plot, critical-path breakdown, and `nsys` timeline)**: [`docs/benchmarks/FINAL_BENCHMARK_REPORT.md`](docs/benchmarks/FINAL_BENCHMARK_REPORT.md)
+- **System Architecture (Chinese)**: [`docs/architecture.md`](docs/architecture.md)
 - **Raw Traceable Logs & JSON**:
   - V3.1 multi-domain cache, context ladder, and breakdown: [`docs/benchmarks/v3_1_validation_results.json`](docs/benchmarks/v3_1_validation_results.json)
   - Real 35B 40-layer bisect log: [`docs/benchmarks/v3_1_en_layer_bisect.txt`](docs/benchmarks/v3_1_en_layer_bisect.txt)

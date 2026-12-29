@@ -41,7 +41,8 @@
 # 1. 安装依赖（Blackwell SM120 需 CUDA 12.8+、Triton >= 3.7.1，原生 CUDA C++ JIT 需 ninja）
 pip install -r requirements.txt
 
-# 2. 运行 CPU 正确性单测与 GPU 合成回滚回归
+# 2. 运行零 GPU 数据台账核验、CPU 正确性单测与 GPU 合成回滚回归
+python scripts/check_results.py
 python tests/test_v3_1_correctness.py
 python tests/test_full_pipeline_synthetic.py
 
@@ -58,7 +59,7 @@ python scripts/run_v3_1_validation.py \
 ## 技术文档与可追溯数据
 
 - **完整实测报告（含全部消融表、冷热曲线、Layer 16 路由二分图、耗时拆解图与 `nsys` 时间线）**：[`docs/benchmarks/FINAL_BENCHMARK_REPORT.md`](docs/benchmarks/FINAL_BENCHMARK_REPORT.md)
-- **架构设计蓝图**：[`docs/stage1_blueprint.md`](docs/stage1_blueprint.md)
+- **系统架构说明**：[`docs/architecture.md`](docs/architecture.md)
 - **原始可追溯台账**：
   - V3.1 多场景缓存、上下文阶梯与耗时拆解：[`docs/benchmarks/v3_1_validation_results.json`](docs/benchmarks/v3_1_validation_results.json)
   - 真实 35B 40 层逐层二分原始日志：[`docs/benchmarks/v3_1_en_layer_bisect.txt`](docs/benchmarks/v3_1_en_layer_bisect.txt)

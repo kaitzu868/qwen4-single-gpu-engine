@@ -4,7 +4,7 @@
 Two-mode workflow:
   1) Dump Golden Reference from official `transformers` (or `vLLM` eager):
      python scripts/verify_alignment.py --mode dump-ref \
-       --model-dir /root/autodl-tmp/Qwen4-35B-A3B-FP8 \
+       --model-dir /path/to/Qwen4-35B-A3B-FP8 \
        --out docs/benchmarks/golden_ref.pt \
        --max-new-tokens 64
 

@@ -10,7 +10,7 @@ to classify every parameter into:
   - other           (未匹配张量，便于排查命名差异)
 
 Usage:
-    python scripts/inspect_qwen4_ckpt.py --model-dir /root/autodl-tmp/Qwen4-35B-A3B-FP8
+    python scripts/inspect_qwen4_ckpt.py --model-dir /path/to/Qwen4-35B-A3B-FP8
 """
 
 import argparse

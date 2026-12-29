@@ -149,6 +149,90 @@ def make_fig1_architecture():
     print("WROTE", out)
 
 
+def make_fig1_architecture_en():
+    fig, ax = plt.subplots(figsize=(13.6, 6.7), dpi=200)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    ax.text(0.5, 0.968, "Qwen4-35B-A3B-FP8 Single-GPU Heterogeneous Inference Engine (RTX 5090 32 GB)",
+            ha="center", va="top", fontsize=13.5, fontweight="bold", color=NAVY)
+    ax.text(0.5, 0.922, "55.19 GiB text weights on 31.36 GiB VRAM  |  Cross-domain MTP P50: 93.05 tok/s  |  Warm steady peak: 112.86 tok/s",
+            ha="center", va="top", fontsize=9.0, color=SLATE)
+
+    host_bg = FancyBboxPatch((0.02, 0.10), 0.27, 0.77, boxstyle="round,pad=0.01,rounding_size=0.02",
+                             facecolor="#F8FAFC", edgecolor="#64748B", linewidth=1.6, linestyle="--", zorder=1)
+    ax.add_patch(host_bg)
+    ax.text(0.155, 0.855, "Host RAM (49.12 GiB Offloaded)", ha="center", va="top",
+            fontsize=9.6, fontweight="bold", color="#334155")
+
+    _box(ax, 0.04, 0.54, 0.23, 0.25,
+         "19.07 GiB PLE Table",
+         "128-shard FP8 table (0 resident VRAM)\nZero-copy uint8 CPU gather\nPinned double-buffered async prefetch\nLayer 1 async consume P50: 88.5 us",
+         fc="#ECFDF5", ec=TEAL, title_color="#065F46", body_fs=7.8)
+
+    _box(ax, 0.04, 0.15, 0.23, 0.33,
+         "30.01 GiB Routed FP8 Experts",
+         "40 layers x 256 experts (3.00 MiB each)\nContiguous FP8 + [128,128] FP32 scales\nFully pinned host memory (non-blocking)\nO(1) OrderedDict dynamic LRU pool\nBatched async H2D miss refill",
+         fc="#FFFBEB", ec=AMBER, title_color="#92400E", body_fs=7.7)
+
+    bus_bg = FancyBboxPatch((0.32, 0.14), 0.145, 0.71, boxstyle="round,pad=0.008,rounding_size=0.018",
+                            facecolor="#F1F5F9", edgecolor="#94A3B8", linewidth=1.2, zorder=1)
+    ax.add_patch(bus_bg)
+    ax.text(0.3925, 0.835, "PCIe 5.0 x16", ha="center", va="top", fontsize=9.5, fontweight="bold", color=NAVY)
+    ax.text(0.3925, 0.788, "56.06 GB/s H2D\n96.9% DMA overlap", ha="center", va="top", fontsize=7.8, color=SLATE)
+
+    arrow_kw = dict(arrowstyle="-|>,head_length=0.6,head_width=0.32", lw=1.8)
+    ax.annotate("", xy=(0.495, 0.61), xytext=(0.275, 0.61), arrowprops=dict(**arrow_kw, color=TEAL))
+    ax.text(0.3925, 0.625, "PLE Copy Stream\n(overlaps Layer 0)", ha="center", va="bottom", fontsize=7.5, color="#065F46", fontweight="bold")
+
+    ax.annotate("", xy=(0.495, 0.42), xytext=(0.275, 0.42), arrowprops=dict(**arrow_kw, color=AMBER))
+    ax.text(0.3925, 0.435, "Async Expert Refill\n(~55 us / 3 MiB)", ha="center", va="bottom", fontsize=7.5, color="#92400E", fontweight="bold")
+
+    ax.annotate("", xy=(0.275, 0.23), xytext=(0.495, 0.23), arrowprops=dict(**arrow_kw, color=CRIMSON))
+    ax.text(0.3925, 0.245, "64 B/layer D2H\n(Top-8 slots & IDs\n352 ns P50)", ha="center", va="bottom", fontsize=7.3, color=CRIMSON, fontweight="bold")
+
+    gpu_bg = FancyBboxPatch((0.495, 0.10), 0.485, 0.77, boxstyle="round,pad=0.01,rounding_size=0.02",
+                            facecolor="#EFF6FF", edgecolor=NAVY, linewidth=1.8, zorder=1)
+    ax.add_patch(gpu_bg)
+    ax.text(0.7375, 0.855, "RTX 5090 32 GB VRAM (Blackwell SM120, 1,579.5 GB/s measured GDDR7 streaming ceiling)",
+            ha="center", va="top", fontsize=9.2, fontweight="bold", color=NAVY)
+
+    _box(ax, 0.515, 0.54, 0.215, 0.25,
+         "5.23 GiB BF16 Backbone",
+         "30x Gated DeltaNet (FLA)\n10x QSA Sparse Attn (zero-copy GQA)\n4-Stream Hyper-Connections\nFused Triton RMSNorm & HC\n(0.90-1.25 us per launch)",
+         fc="white", ec=BLUE, title_color=NAVY, body_fs=7.7)
+
+    _box(ax, 0.75, 0.54, 0.21, 0.25,
+         "0.85 GiB Native 1-Layer MTP",
+         "All 256 FP8 experts resident in VRAM\nSingle unsegmented CUDA Graph\n1-tok reject / 2-tok accept graphs\nSingle-graph draft: 1.03-1.18 ms\nCross-domain accept: 76.4%-80.8%",
+         fc="white", ec="#6D28D9", title_color="#5B21B6", body_fs=7.6)
+
+    _box(ax, 0.515, 0.28, 0.215, 0.22,
+         "18.0 GiB Cross-Layer LRU Pool",
+         "6,144 shared slots (23.3 GiB total)\nHit rate: 89.3% -> 97.3% cross-domain\n[40, 256] GPU table for O(1) lookup\nIn-place cold clear & uniform prewarm",
+         fc="#FFFBEB", ec=AMBER, title_color="#92400E", body_fs=7.5)
+
+    _box(ax, 0.75, 0.28, 0.21, 0.22,
+         "Native CUDA C++ FP8 MoE",
+         "fp8_moe_cuda.cu (2-kernel fused)\nuint4 128-bit loads + 0-SMEM L1 path\nL1::evict_first preserves 96 MB L2\nCold 19.46 us / 1,293.8 GB/s (81.9%)",
+         fc="#FEF2F2", ec=CRIMSON, title_color="#991B1B", body_fs=7.5)
+
+    _box(ax, 0.515, 0.12, 0.445, 0.13,
+         "82-Segment CUDA Graphs (1-Pos Decode & 2-Pos Verify) + Zero-Alloc Rollback",
+         "Embed -> 40 x [Segment A (Backbone & Router) -> 64 B Lookup -> Segment B (FP8 MoE)] -> LM Head\nZero-alloc GDN & PLE snapshot rollback + O(1) QSA pointer rollback (synthetic isolation max_err = 0.0)",
+         fc="#DBEAFE", ec=NAVY, title_color=NAVY, title_fs=8.5, body_fs=7.4)
+
+    ax.text(0.5, 0.045, "Verified on RTX 5090 (CUDA 12.8, PyTorch 2.8, Triton 3.9): Stages 0-4 PASS  |  len=2049 QSA finite  |  40-layer bisect archived",
+            ha="center", va="center", fontsize=8.3, color=SLATE)
+
+    plt.tight_layout()
+    out = OUT_DIR / "fig1_system_architecture_en.png"
+    fig.savefig(out, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print("WROTE", out)
+
+
 def make_fig2_cache_modes(data: dict):
     cm = data["stages"]["cache_modes"]
     summ = cm["summary"]
@@ -416,19 +500,16 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
     make_fig1_architecture()
+    make_fig1_architecture_en()
     make_fig2_cache_modes(data)
     make_fig3_bisect()
     make_fig4_breakdown_and_context(data)
 
-    for cand in [
-        ROOT / "charts" / "chart1_nsys_gpu_timeline.png",
-        Path(r"D:\NsightSystems\charts\chart1_nsys_gpu_timeline.png"),
-    ]:
-        if cand.exists():
-            dst = OUT_DIR / "fig5_nsys_gpu_timeline.png"
-            shutil.copy2(cand, dst)
-            print("COPIED", dst)
-            break
+    nsys_cand = ROOT / "charts" / "chart1_nsys_gpu_timeline.png"
+    if nsys_cand.exists():
+        dst = OUT_DIR / "fig5_nsys_gpu_timeline.png"
+        shutil.copy2(nsys_cand, dst)
+        print("COPIED", dst)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
-# Qwen4-35B-A3B-FP8 单卡 RTX 5090 推理引擎 · 完整真机实测报告（V3 · Native CUDA C++）
+# Qwen4-35B-A3B-FP8 单卡 RTX 5090 推理引擎 · 完整真机实测报告（V3 / V3.1）
 
-> **测试日期**：2026-12-10  
+> **测试日期**：2026-12-10 至 2026-12-26  
 > **硬件与软件栈**：NVIDIA GeForce RTX 5090 (31.36 GiB VRAM, Blackwell SM 12.0, 170 SMs, 1,792 GB/s 标称 GDDR7 / **1,579.5 GB/s** 256 MB 实测纯流式读天花板, **PCIe 5.0 x16**)，容器配额 90 GiB RAM / 25 vCPU，Ubuntu 22.04，Python 3.12.3，CUDA 12.8，`torch 2.8.0+cu128`，`triton 3.9.0`，`fla 0.6.1`，`transformers 5.27.0`，`Nsight Systems 2025.1.1`。  
 > **测试模型**：官方 `Qwen/Qwen4-35B-A3B-FP8`（56.07 GiB / 33 safetensors 分片，40 层 = 30 层 Gated DeltaNet + 10 层 QSA 稀疏注意力 + 4 路 Hyper-Connections + 256 路由 FP8 专家 top-8 + 19.07 GiB PLE 128 分片 FP8 表 + 原生 1 层 MTP）。  
 > **原始数据台账**：
 > - `docs/benchmarks/cuda_vs_triton_fp8_results.json`（PyTorch vs Triton v4 vs 原生 CUDA C++ 192 MiB 亚微秒真冷 GDDR7 显存对比）
 > - `docs/benchmarks/qwen4_stage1_to_4_results.json`（完整 48-token Stage 1–4 V3 实测）
+> - `docs/benchmarks/v3_1_validation_results.json`（V3.1 合成回滚、5 领域四档缓存态、上下文阶梯、2049 稀疏 QSA 与热态耗时拆解）
+> - `docs/benchmarks/v3_1_en_layer_bisect.txt`（真实 35B 40 层逐层二分与 Layer 16 路由翻转原始日志）
 > - `docs/benchmarks/fp8_moe_v3_tune.json`（Triton SM120 网格调优台账）
 > - `docs/benchmarks/qwen4_nsys_run.json` & `docs/benchmarks/qwen4_5090_nsys_stats.txt`（Nsight Systems Kernel + Memcpy + NVTX 统计）
 

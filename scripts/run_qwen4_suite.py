@@ -8,7 +8,7 @@ Runs & records structured JSON measurements for:
   - Stage 4: Native 1-Layer MTP Speculative Decoding + GDN/QSA/PLE Rollback (with 100% token-exact check)
 
 Usage:
-    python scripts/run_qwen4_suite.py --model-dir /root/autodl-tmp/Qwen4-35B-A3B-FP8 --stage all
+    python scripts/run_qwen4_suite.py --model-dir /path/to/Qwen4-35B-A3B-FP8 --stage all
 """
 
 from __future__ import annotations

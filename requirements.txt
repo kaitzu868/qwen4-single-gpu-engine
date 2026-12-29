@@ -1,11 +1,12 @@
+# Core runtime dependencies (RTX 5090 / Blackwell SM120 requires CUDA 12.8+ and Triton >= 3.7.1)
 torch>=2.8.0
 triton>=3.9.0
 ninja>=1.11.0
 transformers>=5.27.0
 flash-linear-attention>=0.6.1
 safetensors>=0.4.5
-accelerate>=1.0.0
-einops>=0.8.0
-tiktoken>=0.8.0
-xgrammar>=0.1.0
-modelscope>=1.20.0
+
+# Optional: testing and chart regeneration
+# pytest>=8.0.0
+# numpy>=1.26.0
+# matplotlib>=3.8.0
