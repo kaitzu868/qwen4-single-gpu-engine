@@ -5,8 +5,8 @@
 //    `x` (4 KB BF16) and `inter` (8 KB BF16) fit 100% inside Blackwell's 128 KB L1 cache per SM.
 //    Reading them via `__ldg` (`uint4` = 8x BF16 per load) avoids the 16-way SMEM bank conflict
 //    caused by `lane * 16` float4 indexing and unlocks maximum warp occupancy per SM.
-// 2. Cache-Streaming 128-bit weight loads (`ld.global.cs.v4.u32`) with double-buffered prefetch:
-//    streams 24 MiB FP8 weights without polluting L1/L2 while keeping register count low (<=40 regs/thread).
+// 2. L1-evicting 128-bit weight loads (`ld.global.L1::evict_first.v4.u32`):
+//    streams 24 MiB FP8 weights without polluting L1 activations while preserving 96 MB L2 reuse for 2-tok MTP.
 // 3. Fused `down_proj + deterministic top_k=8 reduction` (Kernel 2): eliminates Kernel 3 launch & all
 //    `partial_buf` global traffic with zero atomicAdd.
 // 4. Hardware `__nv_fp8x4_e4m3 -> float4` + `__bfloat1622float2` + Warp Shuffle (`__shfl_down_sync`).
@@ -195,7 +195,7 @@ __global__ void fp8_down_fused_reduce_cuda_kernel(
     }
 }
 
-// Pure streaming GDDR7 bandwidth probe kernel (reads `num_u4` uint4s via ld.global.cs.v4.u32).
+// Pure streaming GDDR7 bandwidth probe kernel (reads `num_u4` uint4s via ld.global.L1::evict_first.v4.u32).
 __global__ void gddr7_read_probe_kernel(const uint4* __restrict__ src, uint32_t* __restrict__ sink, int64_t num_u4) {
     int64_t idx = static_cast<int64_t>(blockIdx.x) * blockDim.x + threadIdx.x;
     const int64_t stride = static_cast<int64_t>(gridDim.x) * blockDim.x;

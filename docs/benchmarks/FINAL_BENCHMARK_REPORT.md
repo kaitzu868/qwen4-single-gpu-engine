@@ -20,7 +20,7 @@
 | 硬件子系统 | 测量项 | 实测结果 | 工具 |
 |---|---|---:|---|
 | **PCIe 5.0 x16** | Pinned H2D 峰值（32 MB）/ Compute+Copy DMA 重叠 | **56.06 GB/s** / **96.9%** | `scripts/bench_pcie_h2d.py` |
-| **GDDR7 流式读上限** | 25.17 MB 单次流式读 / 256 MB 持续流式读 (`ld.global.cs.v4.u32`) | **1,229.1 GB/s (20.48 μs)** / **1,579.5 GB/s** | `probe_gddr7_read_bw` (`fp8_moe_cuda.cu`) |
+| **GDDR7 流式读上限** | 25.17 MB 单次流式读 / 256 MB 持续流式读 (`ld.global.L1::evict_first.v4.u32`) | **1,229.1 GB/s (20.48 μs)** / **1,579.5 GB/s** | `probe_gddr7_read_bw` (`fp8_moe_cuda.cu`) |
 
 ### 1.2 `Qwen/Qwen4-35B-A3B-FP8` 精确内存账（`scripts/inspect_qwen4_ckpt.py`）
 
